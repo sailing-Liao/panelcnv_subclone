@@ -39,7 +39,8 @@ KAPPA    = np.arange(0.6, 1.61, 0.02)
 # ---------------------------------------------------------------- 工具
 def members(label):
     """label -> 该事件所在的克隆集合"""
-    return {0: frozenset("A"), 1: frozenset("B"), 2: frozenset("AB")}[label]
+    # 3 = 该事件不存在，不属于任何克隆
+    return {0: frozenset("A"), 1: frozenset("B"), 2: frozenset("AB"), 3: frozenset()}[label]
 
 
 def prior_score(lab, names, cooc, mutex):
@@ -85,64 +86,60 @@ def delta_from_state(state, cn, fallback):
 
 
 # ---------------------------------------------------------------- 拟合
-def fit_k1(g, kappas=None):
-    """g = κ·x, x∈{0,1}：对每个 κ 把事件判为存在/缺失"""
+def _split_enum(gi, sei, max_enum):
+    """取 |g| 最大的 max_enum 个事件做枚举，其余视为不存在。
+    两个模型用同一个枚举集，保证 K=1 的解空间 ⊆ K=2。"""
+    order = np.argsort(-np.abs(gi))
+    enum = list(order[:max_enum])
+    drop = list(order[max_enum:])
+    return enum, drop
+
+
+def fit_k1(g, enum, drop, kappas=None):
+    """f ∈ {0,1}（k=1 即存在），只枚举 enum 内的子集"""
     if kappas is None:
-        a = np.abs(g[np.isfinite(g)])
-        a = a[a > 0]
-        if len(a) == 0:
-            return (np.inf, None)
-        # 自适应：κ 覆盖 0.3~1.5 倍的分位数尺度
-        q = np.percentile(a, [50, 75, 90, 100])
-        kappas = np.unique(np.concatenate([np.arange(0.6, 1.61, 0.02),
-                                           np.linspace(max(q[0], 0.05), q[3], 40)]))
-    best = (np.inf, None)
-    for k in kappas:
-        x = (np.abs(g - k) < np.abs(g)).astype(float)
-        if x.sum() < 2:
-            continue
-        use = np.where(x > 0)[0]
-        kk = float(np.dot(x[use], g[use]) / np.dot(x[use], x[use]))
-        err = float(np.mean((g - kk * x) ** 2))
-        if err < best[0]:
-            best = (err, dict(kappa=kk, x=x.copy()))
+        a = np.abs(g[enum]); a = a[a > 0]
+        if len(a) == 0: return (np.inf, None)
+        kappas = np.unique(np.concatenate([np.arange(0.6,1.61,0.02), np.linspace(a.min(),a.max(),40)]))
+    n = len(g); best = (np.inf, None)
+    for mask in itertools.product([0,1], repeat=len(enum)):
+        f = np.zeros(n)
+        for i,m in zip(enum, mask):
+            if m: f[i] = 1.0
+        if f.sum() < 2: continue
+        u = np.where(f > 0)[0]
+        k = float(np.dot(f[u], g[u]) / np.dot(f[u], f[u]))
+        if k <= 0: continue
+        err = float(np.mean((g - k*f)**2))
+        if err < best[0]: best = (err, dict(kappa=k, f=f.copy()))
     return best
 
 
-def fit_k2(g, names, cooc, mutex, strong, mid, weak, lam=0.002):
-    """g = κ·f, f∈{0, w, 1-w, 1}"""
-    n = len(g)
-    best = (np.inf, None)
-    for assign in itertools.product([0, 1, 2], repeat=len(mid)):
-        lab = np.full(n, -1)
-        for i in strong:
-            lab[i] = 2
-        for i, a in zip(mid, assign):
-            lab[i] = a
-        ps = prior_score(lab, names, cooc, mutex)
+def fit_k2(g, enum, drop, names, cooc, mutex):
+    """f ∈ {0, w, 1-w, 1}，同一个枚举集"""
+    n = len(g); best = ((np.inf, 0.0), None)
+    for assign in itertools.product([0,1,2,3], repeat=len(enum)):
+        f = np.zeros(n)
+        for i,a in zip(enum, assign):
+            if a == 2: f[i] = 1.0
+        # f 里先放"是否共享"的占位，具体 w 值在下面循环里填
         for w in np.arange(0.05, 0.96, 0.02):
             f = np.zeros(n)
-            for i in range(n):
-                if lab[i] == 2:
-                    f[i] = 1.0
-                elif lab[i] == 0:
-                    f[i] = w
-                elif lab[i] == 1:
-                    f[i] = 1 - w
+            for i,a in zip(enum, assign):
+                if a == 0:   f[i] = w
+                elif a == 1: f[i] = 1-w
+                elif a == 2: f[i] = 1.0
+                # a==3 -> f=0
             u = np.where(f > 0)[0]
-            if len(u) < 3:
-                continue
-            x = f[u]
-            y = g[u]
-            k = float(np.dot(x, y) / np.dot(x, x))
-            if k <= 0:
-                continue
-            # 与 K=1 用同一组观测：全部保留事件，absent 的预测值为 0
-            pred_all = k * f
-            err_raw = float(np.mean((g - pred_all) ** 2))
-            err = err_raw - lam * ps
-            if err < best[0]:
-                best = (err, dict(kappa=k, w=float(w), lab=lab.copy(), err_raw=err_raw))
+            if len(u) < 2: continue
+            k = float(np.dot(f[u], g[u]) / np.dot(f[u], f[u]))
+            if k <= 0: continue
+            err = float(np.mean((g - k*f)**2))
+            key = (round(err, 6), 0.0)
+            if key < best[0]:
+                lab = np.full(n, -1)
+                for i,a in zip(enum, assign): lab[i] = a
+                best = (key, dict(kappa=k, w=float(w), f=f.copy(), lab=lab, err_raw=err))
     return best
 
 
@@ -165,7 +162,8 @@ def main():
             rows.append(dict(rec, model="无法判定", reason="无纯度估计(LOH 基因不足)",
                              w=np.nan, kappa=np.nan, err1=np.nan, err2=np.nan,
                              normal_pct=np.nan, cloneA_pct=np.nan, cloneB_pct=np.nan,
-                             n_events=0, events_A="", events_B="", events_trunk=""))
+                             n_events=0, n_enum=0, n_drop=0,
+                             events_A="", events_B="", events_trunk=""))
             continue
 
         names = d.event.tolist()
@@ -189,18 +187,9 @@ def main():
         ni = [n for n, k in zip(names, keep) if k]
         sei = se[keep]
 
-        # se 参与剪枝（不再只用 0.6·max 与 0.08）
-        mx = np.max(np.abs(gi))
-        strong = [i for i in range(len(gi)) if abs(gi[i]) > 0.6 * mx and abs(gi[i]) > 2 * sei[i]]
-        weak = [i for i in range(len(gi)) if abs(gi[i]) < max(2 * sei[i], 0.08)]
-        mid = [i for i in range(len(gi)) if i not in strong and i not in weak]
-        if len(mid) > MAX_ENUM:
-            keepm = sorted(mid, key=lambda i: -abs(gi[i]))[:MAX_ENUM]
-            weak += [i for i in mid if i not in keepm]
-            mid = keepm
-
-        e1, p1 = fit_k1(gi)
-        e2, p2 = fit_k2(gi, ni, cooc, mutex, strong, mid, weak)
+        enum, drop = _split_enum(gi, sei, MAX_ENUM)
+        e1, p1 = fit_k1(gi, enum, drop)
+        e2, p2 = fit_k2(gi, enum, drop, ni, cooc, mutex)
 
         if p1 is None:
             rows.append(dict(rec, model="无法判定", reason="K=1 拟合失败",
@@ -214,7 +203,7 @@ def main():
         e2_raw = p2["err_raw"] if p2 else np.inf
         use2 = (p2 is not None and EDGE <= w <= 1 - EDGE and e2_raw <= (1 - MIN_GAIN) * e1)
         if p2 is None:
-            verdict = "数据支持 K=1（无显著事件）"
+            verdict = "数据支持 K=1（可用事件不足）"
         elif use2:
             verdict = "双克隆"
         elif not (EDGE <= w <= 1 - EDGE):
@@ -231,11 +220,12 @@ def main():
                              cloneA_pct=round(100 * rho * w, 1),
                              cloneB_pct=round(100 * rho * (1 - w), 1),
                              n_events=int(keep.sum()),
+                             n_enum=len(enum), n_drop=len(drop),
                              events_A=";".join(ni[i] for i in range(len(ni)) if lab[i] == 0),
                              events_B=";".join(ni[i] for i in range(len(ni)) if lab[i] == 1),
                              events_trunk=";".join(ni[i] for i in range(len(ni)) if lab[i] == 2)))
         else:
-            x = p1["x"]
+            x = p1["f"]
             rows.append(dict(rec, model=verdict,
                              reason="",
                              w=1.0,
@@ -244,6 +234,7 @@ def main():
                              normal_pct=round(100 * (1 - rho), 1),
                              cloneA_pct=round(100 * rho, 1), cloneB_pct=0.0,
                              n_events=int(keep.sum()),
+                             n_enum=len(enum), n_drop=len(drop),
                              events_A=";".join(ni[i] for i in range(len(ni)) if x[i] > 0),
                              events_B="", events_trunk=""))
 
