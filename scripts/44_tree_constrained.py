@@ -99,6 +99,7 @@ def main():
         g["cbar"]=np.round(cbar,2)
         g["CA"]=[st[k][0] for k in mp]; g["CB"]=[st[k][1] for k in mp]
         g["post"]=np.round(po.max(1),3)
+        g["sig"]=np.round(sig,3)
         genes.append(g)
     T=pd.DataFrame(rows); G=pd.concat(genes,ignore_index=True)
     T.to_csv(OUT,index=False); G.to_csv(OUT_G,index=False)

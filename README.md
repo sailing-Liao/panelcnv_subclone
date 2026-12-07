@@ -10,6 +10,14 @@
 
 ---
 
+## 0. 一条命令跑完
+
+```bash
+/root/miniconda3/bin/python scripts/50_pipeline.py            # 只补缺失步骤
+/root/miniconda3/bin/python scripts/50_pipeline.py --force    # 全部重跑
+# 输出 data/panel27/final_report.csv
+```
+
 ## 1. 当前结论（截至 v3）
 
 | 能力 | 状态 | 关键数字 |
