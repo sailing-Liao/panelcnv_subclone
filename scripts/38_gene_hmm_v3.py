@@ -19,7 +19,7 @@ import numpy as np, pandas as pd
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
 AK="data/panel27/adaptive_k_v2.csv"
 OUT_G="data/panel27/gene_cn_v3.csv"; OUT_S="data/panel27/gene_cn_v3_summary.csv"
-CMAX=3; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; CUM=0.80; MINCNT=2000
+CMAX=3; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; CUM=0.80; MINCNT=2000; AMP_PRIOR=0.05
 
 def main():
     R=pd.read_csv(RMAT,sep="\t").rename(columns={"pair_id":"sample"})
@@ -61,7 +61,9 @@ def main():
         for k in range(S):
             if amp[k]:
                 # 高拷贝：c̄ 超过网格可达上限时平坦；低于时按距离衰减
-                E[:,k]=np.exp(-0.5*(np.maximum(0.0,CMAX-cbar)/sig_d)**2)
+                # AMP 比常规状态多一个自由度（CN 不限），必须加先验惩罚，
+                # 否则任何 cbar>CMAX 的基因都会被判成 AMP
+                E[:,k]=AMP_PRIOR*np.exp(-0.5*(np.maximum(0.0,CMAX-cbar)/sig_d)**2)
             else:
                 E[:,k]=np.exp(-0.5*((cbar-mu[k])/sig_d)**2)
         E=np.clip(E,1e-300,None)
