@@ -33,6 +33,8 @@ STEPS = [
     ("42_k_sweep.py",        "data/panel27/k_sweep.csv"),
     ("43_tree_subsets.py",   "data/panel27/tree_fit.csv"),
     ("44_tree_constrained.py","data/panel27/tree_orientation.csv"),
+    ("45_tree_k.py",          "data/panel27/tree_k.csv"),
+    ("46_gene_hmm_tree.py",   "data/panel27/gene_cn_tree.csv"),
 ]
 OUT = "data/panel27/final_report.csv"
 
@@ -55,15 +57,21 @@ def build_report():
     kw  = pd.read_csv("data/panel27/k_sweep.csv")
     tr  = pd.read_csv("data/panel27/tree_fit.csv")
     to  = pd.read_csv("data/panel27/tree_orientation.csv")
-    gc  = pd.read_csv("data/panel27/tree_constrained.csv")
+    tk  = pd.read_csv("data/panel27/tree_k.csv")
+    gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
 
-    # 选 K：取"没有小克隆(w<0.10)"且 R² 已达平台的最大 K
+    # 选 K：优先 K=3（无小克隆且 R² 明显更高），否则 K=2
     kchoice = {}
-    for s, x in kw.groupby("sample"):
+    for s, x in tk.groupby("sample"):
         x = x.sort_values("K")
-        ok = [r.K for r in x.itertuples() if r.K <= 2]     # K>=3 出现人造小克隆
-        kchoice[s] = max(ok) if ok else 1
+        ok3 = x[(x.K == 3) & (x.tiny == 0)]
+        if len(ok3):
+            r2_2 = float(x[x.K == 2].R2.iloc[0]) if len(x[x.K == 2]) else -9
+            r2_3 = float(ok3.R2.max())
+            kchoice[s] = 3 if (r2_3 - r2_2) >= 0.05 else 2
+        else:
+            kchoice[s] = 2
 
     rows = []
     for s in sorted(rho.index):
@@ -73,15 +81,12 @@ def build_report():
             rec["status"] = "无纯度"
             rows.append(rec); continue
         rec["K"] = kchoice.get(s, 1)
-        x = kw[(kw["sample"] == s) & (kw.K == rec["K"])]
+        x = tk[(tk["sample"] == s) & (tk.K == rec["K"])]
         if len(x):
             rec["fit_R2"] = float(x.R2.iloc[0])
             rec["fit_rmse"] = float(x.rmse.iloc[0])
-        t = tr[(tr["sample"] == s) & (tr.K == 2)]
-        if len(t):
-            rec["tree_topology"] = t.topology.iloc[0]
-            rec["w"] = t.w.iloc[0]
-            rec["private_events"] = t.private.iloc[0]
+            rec["tree"] = str(x.tree.iloc[0])
+            rec["w"] = str(x.w.iloc[0])
         o = to[to["sample"] == s]
         if len(o):
             rec["orientation_genome"] = o.prefer.iloc[0]
@@ -89,33 +94,14 @@ def build_report():
             rec["orientation_gain"] = float(o.gain.iloc[0])
             rec["orientation_agree"] = ("是" if o.prefer.iloc[0] == o.prior_impl.iloc[0]
                                         else ("—" if o.prior_impl.iloc[0] == "?" else "否"))
-        g = gc[gc["sample"] == s]
-        if len(g):
-            rec["gene_post_median"] = round(float(g.post.median()), 3)
-            rec["n_genes"] = int(len(g))
-            rec["pct_CA_changed"] = round(100*float((g.CA != 2).mean()), 1)
-            rec["pct_CB_changed"] = round(100*float((g.CB != 2).mean()), 1)
-            rec["pct_both_changed"] = round(100*float(((g.CA != 2)&(g.CB != 2)).mean()), 1)
-            rec["pct_neither"] = round(100*float(((g.CA == 2)&(g.CB == 2)).mean()), 1)
-            # 只在后验够高时才计入；并区分是哪个克隆
-            hi = g.post >= 0.8
-            rec["n_homdel_hi"] = int((((g.CA == 0) | (g.CB == 0)) & hi).sum())
-            rec["n_homdel_all"] = int(((g.CA == 0) | (g.CB == 0)).sum())
-            # 少数克隆的 CN 是否可分辨：w·δ / σ_dose
-            wmin = min(w_dual, 1 - w_dual) if (w_dual := float(str(rec.get("w","0.5/0.5")).split("/")[0])) else 0.5
-            sig_dose = float(np.median(g.r.std())) if len(g) else np.nan
-            rec["minor_clone_w"] = round(wmin, 3)
-        if rec["K"] == 2:
-            w = float(str(rec.get("w", "0.5/0.5")).split("/")[0])
-            rec["normal_pct"] = round(100*(1-rec["rho"]), 1)
-            rec["clone1_pct"] = round(100*rec["rho"]*w, 1)
-            rec["clone2_pct"] = round(100*rec["rho"]*(1-w), 1)
-        # 少数克隆里 1 个拷贝的改变能否被分辨（剂量变化 w·1 vs 噪声）
-        if rec.get("K") == 2 and "minor_clone_w" in rec:
-            wmin = rec["minor_clone_w"]
-            sig = float(np.median(gc[gc["sample"]==s].sig)) if len(gc[gc["sample"]==s]) else np.nan
-            rec["minor_snr"] = round(wmin / sig, 2) if np.isfinite(sig) and sig > 0 else np.nan
-            rec["minor_resolvable"] = ("是" if (np.isfinite(rec["minor_snr"]) and rec["minor_snr"] >= 1.0) else "否")
+        gsum = gs[gs["sample"] == s]
+        if len(gsum):
+            rec["gene_post_median"] = float(gsum.mean_post.iloc[0])
+            rec["gene_pct_post80"] = round(100*float(gsum.pct_post80.iloc[0]), 1)
+            rec["wmin"] = float(gsum.wmin.iloc[0])
+            rec["snr_min"] = float(gsum.snr_min.iloc[0])
+            rec["minor_resolvable"] = "是" if rec["snr_min"] >= 1.0 else "否"
+            rec["pct_unchanged"] = float(gsum.pct_unchanged.iloc[0])
         rec["status"] = "完成"
         rows.append(rec)
     T = pd.DataFrame(rows)
@@ -128,9 +114,9 @@ def main():
     run_steps(force)
     print("\n=== 汇总")
     T = build_report()
-    cols = [c for c in ["sample","status","rho","K","normal_pct","clone1_pct","clone2_pct",
-                        "tree_topology","orientation_genome","orientation_prior",
-                        "orientation_agree","gene_post_median","n_homdel"] if c in T]
+    cols = [c for c in ["sample","status","rho","K","tree","w","normal_pct",
+                        "clone1_pct","clone2_pct","clone3_pct",
+                        "gene_post_median","gene_pct_post80","snr_min","minor_resolvable"] if c in T]
     print(T[cols].to_string(index=False))
     print(f"\n完成 {int((T.status=='完成').sum())}/{len(T)}；写出 {OUT}")
 
