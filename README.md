@@ -12,15 +12,18 @@
 | 能力 | 状态 | 关键数字 |
 |---|---|---|
 | **纯度 ρ** | ✅ | BAF-LOH 独立估计，26/27 例；与 FACETS r=0.765 |
-| **克隆比例** | ✅ | 自适应 K：双克隆 17 / 单克隆 9 / 无法判定 1 |
-| **事件归属** | ✅ | 事件级 HMM 后验 0.68 |
-| **纯合缺失 (0,0)** | ✅ | 61 个基因，后验 **0.864** |
-| **逐基因 (c_A,c_B)** | ⚠️ | 后验 0.735，唯一解 43%，其余给歧义集合 |
+| **克隆比例** | ✅ | 自适应 K：**双克隆 6 / 单克隆 20 / 无法判定 1** |
+| **事件归属** | ✅ | 事件级 HMM 后验 **0.87**（后验>0.8 占 70%）|
+| **纯合缺失 (0,0)** | ✅ | 单克隆 CN=0、双克隆 (0,0)，后验 0.87–1.00 |
+| **逐基因 CN** | ⚠️ | 单克隆后验 0.92；双克隆 0.56–0.74，歧义集合如实输出 |
 | **绝对 CN / 倍性** | ⚠️ | c_med 固定为 2（数据偏好，见 docs/25） |
 | K≥3 | ❌ | K=3 相对 K=2 改善中位仅 1.00× |
 
-**外部验证**：3 个 IHC 确认 MTAP 缺失的样本，全部被高置信度判出
-（PT25/PT21 → 纯合 (0,0) 0.999；PT19 → 杂合 (1,0) 0.948）。
+**外部验证**：3 个 IHC 确认 MTAP 缺失的样本，全部被高置信度判为 **CN=0**
+（PT19 0.986 / PT21 1.000 / PT25 0.999）。
+
+> ⚠️ **v3 修正了三条 bug**（CNLOH 纯度公式、K=1/K=2 口径、单克隆被塞第二克隆），
+> 数字与 v2 有实质差异，见 `docs/26`。旧结论（17 双克隆、61 个 (0,0)、43% 唯一）**已作废**。
 
 ---
 
@@ -42,14 +45,14 @@ data/panel27/subclone_ccf.csv         每样本×每事件的 dev / se
         │
         ├── 18_baf_states.py ───────► baf_states.csv（等位状态）
         │
-        ▼  30_adaptive_k_v2.py        ★ 克隆比例（当前版本）
+        ▼  30_adaptive_k_v2.py        ★ 克隆比例（v3 修正）
 data/panel27/adaptive_k_v2.csv
         │
         ├── 24_consistency.py ──────► consistency_*.csv（自洽性）
         ├── 36_hmm_events.py ───────► hmm_events.csv（事件级 HMM）
         │
-        ▼  37_hmm_triangular.py       ★ 逐基因克隆 CN（三角约束 + 距离加权 HMM）
-data/panel27/hmm_tri_gene.csv
+        ▼  38_gene_hmm_v3.py          ★ 逐基因 CN（K=1 单状态 / K=2 全状态 + 距离加权 HMM）
+data/panel27/gene_cn_v3.csv
 ```
 
 ---
@@ -74,8 +77,10 @@ data/panel27/hmm_tri_gene.csv
 | `18_baf_states.py` | 等位状态 | `baf_states.csv` |
 | **`30_adaptive_k_v2.py`** | **克隆比例（当前）** | **`adaptive_k_v2.csv`** |
 | `24_consistency.py` | 自洽性 | `consistency_*.csv` |
-| **`37_hmm_triangular.py`** | **逐基因克隆 CN（当前）** | **`hmm_tri_gene.csv`** |
+| **`38_gene_hmm_v3.py`** | **逐基因 CN（当前）** | **`gene_cn_v3.csv`** |
 | `36_hmm_events.py` | 事件级 HMM | `hmm_events.csv` |
+| `39_holdout_events.py` | 事件留出验证 | `holdout_events.csv` |
+| **`40_regression.py`** | **回归测试（17 项）** | 控制台 |
 
 ### 已被取代（保留供对照）
 | 脚本 | 说明 |
@@ -85,6 +90,7 @@ data/panel27/hmm_tri_gene.csv
 | `25/26/31/32` | 闭环补事件、全基因拟合（覆盖 18%→100% 的尝试） |
 | `33/34` | 无 HMM 的整数对解法 |
 | `35` | 全局 σ 的 HMM（σ 估错，后验仅 0.48） |
+| `37` | 三角约束版 HMM（逐基因强制 CA≥CB，**已作废**） |
 
 ### 早期方法学（scDNA / 伪 bulk）
 `03–12`：CopyKit、rcCAE、伪 bulk 生成、NNLS、NMF、可辨识性证明、配对实验
@@ -122,7 +128,8 @@ data/panel27/hmm_tri_gene.csv
 | `data/panel27/r_matrix_fixed.tsv` | 每基因 r（14,040 行） |
 | `data/panel27/rho_from_loh_baf.csv` | **纯度 ρ（26/27）** |
 | `data/panel27/adaptive_k_v2.csv` | **★ 正常%/克隆A%/克隆B%（27 行）** |
-| **`data/panel27/hmm_tri_gene.csv`** | **★ 逐基因 (c_A,c_B) + 后验 + 歧义集合** |
+| **`data/panel27/gene_cn_v3.csv`** | **★ 逐基因 CN（单克隆 CN / 双克隆 c_A,c_B）+ 后验 + 歧义集合** |
+| `data/panel27/hmm_tri_gene.csv` | v2 三角约束版（已作废，保留对照） |
 | `data/panel27/baf_states.csv` | 等位状态 |
 | `data/prior/gastric_cnv_prior.csv` | 44 个事件先验表 |
 
@@ -141,7 +148,8 @@ $PY scripts/27_rho_from_baf.py         # ρ
 $PY scripts/17_subclone_ccf.py         # 事件偏差
 $PY scripts/18_baf_states.py           # 等位状态
 $PY scripts/30_adaptive_k_v2.py        # ★ 克隆比例
-$PY scripts/37_hmm_triangular.py       # ★ 逐基因克隆 CN
+$PY scripts/38_gene_hmm_v3.py          # ★ 逐基因 CN
+$PY scripts/40_regression.py           # 回归测试
 ```
 
 ---
@@ -161,11 +169,12 @@ $PY scripts/37_hmm_triangular.py       # ★ 逐基因克隆 CN
 1. **倍性 c_med 不可从数据识别**——中心化后 `median(c̄)=c_med` 恒等成立。
    现固定 **c_med=2**：在 CN≤3/≤4 限制下，c_med=2 的整数格自洽率最高（docs/25）。
 2. **单基因的 (c_A,c_B) 在 w≈0.5 时不可分**——只能定 $c_A+c_B$。
-   43% 基因有唯一解，其余输出**歧义集合**（如 `(2,2)/(3,1)`）。
-3. **(1,0) 半合缺失仍有歧义**（后验 0.64）。
+   双克隆样本中唯一解仅 18–42%，其余输出**歧义集合**（如 `(2,2)/(3,1)`）。
+3. **A/B 身份在样本层面定**，逐基因不强制 $c_A\ge c_B$（实测 CA>CB 726 个、CA<CB 714 个并存）。
 4. **AMP 状态只标"超出常规"**，不给具体拷贝数。
 5. **QC**：count_T 和 count_N 均需 ≥2000；GATA4(584/806)、HLA-C(328/72) 已剔除。
-6. **v1 结果作废**：`adaptive_k.csv` 用的是小信号近似，10/27 分类与 v2 不同。
+6. **v1/v2 结果作废**：`adaptive_k.csv`（v1，小信号近似）与 `hmm_tri_gene.csv`（v2，逐基因三角约束）
+   均已被 v3 取代，保留仅供对照。
 
 ---
 

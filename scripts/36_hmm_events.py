@@ -5,7 +5,7 @@ import numpy as np, pandas as pd
 CCF="data/panel27/subclone_ccf.csv"; PRIOR="data/prior/gastric_cnv_prior.csv"
 PAIRS="data/prior/physical_pairs.csv"; RHO="data/panel27/rho_from_loh_baf.csv"
 AK="data/panel27/adaptive_k_v2.csv"
-BED="/personal_fast_storage/GC_zgca_hy_cnv_try/code_261204/resources/panel520.chr.bed"
+BED="data/panel/panel520.NC.fixed.bed"
 OUT="data/panel27/hmm_events.csv"; LCORR=100e6
 
 def main(L=LCORR):
@@ -25,11 +25,12 @@ def main(L=LCORR):
     for s,d in C.groupby("sample"):
         Rp=rho.get(s,np.nan)
         if not np.isfinite(Rp) or s not in ak.index: continue
-        w=min(max(float(ak.loc[s,"w"]),0.15),0.85)
+        is_dual = (str(ak.loc[s,"model"])=="双克隆")
+        w=min(max(float(ak.loc[s,"w"]),0.15),0.85) if is_dual else 1.0
         dev=d.dev.values; dl=np.array([1.0 if dt.get(e) in ("gain","amp") else -1.0 for e in d.event])
         g=(2**dev-1)*2.0/(Rp*dl)
         se=np.maximum(d.se.values*2*np.log(2)/Rp,0.15)
-        cen=np.array([0.0,w,1-w,1.0])
+        cen=np.array([0.0,w,1-w,1.0]) if is_dual else np.array([0.0,1.0])
         E=np.exp(-0.5*((g[:,None]-cen[None,:])/se[:,None])**2)
         ch=[]; st=[]
         for e in d.event:
@@ -40,7 +41,7 @@ def main(L=LCORR):
         o=np.lexsort((st,ch)); g=g[o]; E=E[o]; ch=ch[o]; st=st[o]; ev=d.event.values[o]
         gap=np.full(len(g),np.inf)
         gap[1:]=np.where(ch[1:]==ch[:-1], np.maximum(st[1:]-st[:-1],1.0), np.inf)
-        S=4; n=len(g)
+        S=(4 if is_dual else 2); n=len(g)
         a=np.zeros((n,S)); a[0]=E[0]/max(E[0].sum(),1e-300)
         for t in range(1,n):
             eps=1-np.exp(-gap[t]/L) if np.isfinite(gap[t]) else 1.0
@@ -58,7 +59,7 @@ def main(L=LCORR):
         for i in range(n):
             rows.append(dict(sample=s,event=ev[i],chr=ch[i],start=int(st[i]),
                              g=round(float(g[i]),3),se=round(float(se[i]),3),w=round(w,3),
-                             hmm_lab=["absent","cloneA","cloneB","trunk"][mk[i]],
+                             hmm_lab=(["absent","cloneA","cloneB","trunk"] if is_dual else ["absent","present"])[mk[i]],
                              hmm_post=round(float(post[i,mk[i]]),3),
                              gap_prev=round(float(gap[i]/1e6),1) if np.isfinite(gap[i]) else np.nan))
     T=pd.DataFrame(rows); T.to_csv(OUT,index=False)

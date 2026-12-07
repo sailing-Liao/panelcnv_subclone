@@ -137,7 +137,9 @@ def fit_k2(g, names, cooc, mutex, strong, mid, weak, lam=0.002):
             k = float(np.dot(x, y) / np.dot(x, x))
             if k <= 0:
                 continue
-            err_raw = float(np.mean((y - k * x) ** 2))
+            # 与 K=1 用同一组观测：全部保留事件，absent 的预测值为 0
+            pred_all = k * f
+            err_raw = float(np.mean((g - pred_all) ** 2))
             err = err_raw - lam * ps
             if err < best[0]:
                 best = (err, dict(kappa=k, w=float(w), lab=lab.copy(), err_raw=err_raw))
@@ -211,6 +213,14 @@ def main():
         w = p2["w"] if p2 else np.nan
         e2_raw = p2["err_raw"] if p2 else np.inf
         use2 = (p2 is not None and EDGE <= w <= 1 - EDGE and e2_raw <= (1 - MIN_GAIN) * e1)
+        if p2 is None:
+            verdict = "数据支持 K=1（无显著事件）"
+        elif use2:
+            verdict = "双克隆"
+        elif not (EDGE <= w <= 1 - EDGE):
+            verdict = "数据支持 K=1（w 贴边）"
+        else:
+            verdict = "数据支持 K=1（改善不足）"
 
         if use2:
             lab = p2["lab"]
@@ -226,9 +236,8 @@ def main():
                              events_trunk=";".join(ni[i] for i in range(len(ni)) if lab[i] == 2)))
         else:
             x = p1["x"]
-            rows.append(dict(rec, model="单克隆",
-                             reason=("K=2 无有效解" if p2 is None else
-                                     ("w 贴边" if not (EDGE <= w <= 1 - EDGE) else "K=2 改善不足")),
+            rows.append(dict(rec, model=verdict,
+                             reason="",
                              w=1.0,
                              kappa=round(p1["kappa"], 3),
                              err1=round(e1, 4), err2=round(e2_raw, 4) if p2 else np.nan,
@@ -243,8 +252,9 @@ def main():
     show = T[["sample", "model", "rho", "normal_pct", "cloneA_pct", "cloneB_pct",
               "w", "err1", "err2", "reason"]]
     print(show.to_string(index=False))
-    print(f"\n双克隆 {int((T.model=='双克隆').sum())}  单克隆 {int((T.model=='单克隆').sum())}  "
-          f"无法判定 {int((T.model=='无法判定').sum())}  共 {len(T)}")
+    print("\n=== 分状态统计")
+    print(T.model.value_counts().to_string())
+    print(f"合计 {len(T)}")
     print(f"写出 {OUT}")
 
 

@@ -35,7 +35,11 @@ ARGS = ["--counts",   "data/panel27/counts/counts.tsv",
 
 
 def main():
-    for a in ARGS[1::2]:
+    # 只检查真正的输入（--out 的路径允许尚不存在）
+    flags = ARGS[0::2]; vals = ARGS[1::2]
+    for f, a in zip(flags, vals):
+        if f == "--out":
+            continue
         if not os.path.exists(a):
             sys.exit(f"缺输入: {a}")
     cmd = [sys.executable, NORM] + ARGS
