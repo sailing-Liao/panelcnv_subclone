@@ -1,95 +1,117 @@
 # 胃癌 panel 亚克隆分解（subclone）
 
-用 520 基因的胃癌靶向 panel（27 例配对 T/N BAM）+ 文献 CNV 先验表，
-做「正常细胞 + 克隆A + 克隆B」的比例分解。
+用 520 基因胃癌靶向 panel（27 例配对 T/N BAM）+ 文献 CNV 事件先验，
+做「正常细胞 + 克隆A + 克隆B」的比例分解，并把结果推到逐基因的克隆 CN。
 
-**本目录自包含**：42 MB，139+ 文件，含全部输入副本、脚本、结果和文档。
+**本目录自包含**（约 53 MB），含输入副本、脚本、结果、文档。
 
 ---
 
-## 1. 一句话结论
+## 1. 当前结论（截至 v3）
 
-- ✅ 事件层自洽（R² 0.84），克隆归属可信
-- ✅ 纯度 ρ 可从 BAF 的 LOH 区独立估出（与 FACETS r=0.765）
-- ✅ 可输出 正常% / 克隆A% / 克隆B%（16 例双克隆、9 例单克隆）
-- ❌ 绝对 CN 与倍性 c_med 不可识别（数据信息上限，非算法问题）
-- ❌ 基因层解释力有限（事件模型 20%，加比例反套约 47–50%）
+| 能力 | 状态 | 关键数字 |
+|---|---|---|
+| **纯度 ρ** | ✅ | BAF-LOH 独立估计，26/27 例；与 FACETS r=0.765 |
+| **克隆比例** | ✅ | 自适应 K：双克隆 17 / 单克隆 9 / 无法判定 1 |
+| **事件归属** | ✅ | 事件级 HMM 后验 0.68 |
+| **纯合缺失 (0,0)** | ✅ | 61 个基因，后验 **0.864** |
+| **逐基因 (c_A,c_B)** | ⚠️ | 后验 0.735，唯一解 43%，其余给歧义集合 |
+| **绝对 CN / 倍性** | ⚠️ | c_med 固定为 2（数据偏好，见 docs/25） |
+| K≥3 | ❌ | K=3 相对 K=2 改善中位仅 1.00× |
+
+**外部验证**：3 个 IHC 确认 MTAP 缺失的样本，全部被高置信度判出
+（PT25/PT21 → 纯合 (0,0) 0.999；PT19 → 杂合 (1,0) 0.948）。
 
 ---
 
 ## 2. 数据流
 
 ```
-外部原始数据（已复制关键副本进本目录）
-  ├─ /projects/.../BeiZhong  BAM pileup 240 GB   ← 只在 16 步读过，产物已在 counts/
-  └─ GC_zgca_hy_cnv_try     旧工具 / BAF / FACETS
-          │
-          ▼  16_run_multicov.py → 15_prepare_panel_data.py
-data/panel27/counts/counts.tsv          520 基因 × 27 对 T/N 计数
-          │
-          ▼  29_build_r_matrix.py（调用 vendor/A2_normalize.py）
-data/panel27/r_matrix_fixed.tsv         每基因 r（GC 校正 + 中位中心化）
-          │
-          ├─ 28_baf_per_event.py ──────────► baf_per_event.csv
-          └─ 27_rho_from_baf.py ───────────► rho_from_loh_baf.csv  (ρ)
-          │
-          ▼  17_subclone_ccf.py（事件聚合 + CCF）
-data/panel27/subclone_ccf.csv           每样本 × 每事件的 dev / se / delta
-          │
-          ▼  23_adaptive_k.py（先验 + 枚举 + 自适应 K）
-data/panel27/adaptive_k.csv             ★ 最终三组分比例
-          │
-          ▼  24_consistency.py
-consistency_event.csv / consistency_gene.csv   （自洽性）
+data/external/baf_sites_27.tsv        杂合位点（已复制进本目录）
+        │
+        ├── 27_rho_from_baf.py ─────► data/panel27/rho_from_loh_baf.csv   (ρ)
+        └── 28_baf_per_event.py ────► data/panel27/baf_per_event.csv
+
+data/panel27/counts/counts.tsv        multicov 原始计数
+        │
+        ▼  29_build_r_matrix.py（调用 vendor/A2_normalize.py）
+data/panel27/r_matrix_fixed.tsv       每基因 r（GC 校正 + 中位中心化）
+        │
+        ▼  17_subclone_ccf.py
+data/panel27/subclone_ccf.csv         每样本×每事件的 dev / se
+        │
+        ├── 18_baf_states.py ───────► baf_states.csv（等位状态）
+        │
+        ▼  30_adaptive_k_v2.py        ★ 克隆比例（当前版本）
+data/panel27/adaptive_k_v2.csv
+        │
+        ├── 24_consistency.py ──────► consistency_*.csv（自洽性）
+        ├── 36_hmm_events.py ───────► hmm_events.csv（事件级 HMM）
+        │
+        ▼  37_hmm_triangular.py       ★ 逐基因克隆 CN（三角约束 + 距离加权 HMM）
+data/panel27/hmm_tri_gene.csv
 ```
 
 ---
 
-## 3. 脚本顺序（按需运行）
+## 3. 脚本顺序
 
-### 数据准备（只需跑一次）
-| 脚本 | 作用 | 输入 → 输出 |
+### 数据准备（一次性）
+| 脚本 | 作用 | 输出 |
 |---|---|---|
-| `15_prepare_panel_data.py` | 修正 BED、生成 pairs27 | 旧工具 → `data/panel/`、`data/panel27/pairs27.tsv` |
-| `16_run_multicov.py` | 可续跑的 multicov | BAM → `counts/` |
-| `29_build_r_matrix.py` | 归一化 | `counts.tsv` → `r_matrix_fixed.tsv` |
-| `13_build_gastric_prior.py` | 建先验表 | 文献 → `data/prior/gastric_cnv_prior.csv` |
-| `14_prior_alignment.py` | 先验 × 数据对齐 | → `prior_alignment_27.csv` |
-| `28_baf_per_event.py` | 事件级 BAF | → `baf_per_event.csv` |
-| `27_rho_from_baf.py` | **纯度 ρ** | → `rho_from_loh_baf.csv` |
+| `15_prepare_panel_data.py` | 修正 BED、pairs27 | `data/panel/`、`pairs27.tsv` |
+| `16_run_multicov.py` | 可续跑 multicov | `counts/` |
+| `29_build_r_matrix.py` | 归一化 | `r_matrix_fixed.tsv` |
+| `13_build_gastric_prior.py` | 建先验表 | `data/prior/gastric_cnv_prior.csv` |
+| `14_prior_alignment.py` | 先验 × 数据对齐 | `prior_alignment_27.csv` |
+| `28_baf_per_event.py` | 事件级 BAF | `baf_per_event.csv` |
+| `27_rho_from_baf.py` | **纯度 ρ** | `rho_from_loh_baf.csv` |
 
 ### 核心分析
 | 脚本 | 作用 | 输出 |
 |---|---|---|
-| `17_subclone_ccf.py` | 事件 CCF | `subclone_ccf.csv` |
-| `18_baf_states.py` | 等位状态判定 | `baf_states.csv` |
-| **`23_adaptive_k.py`** | **自适应 K，最终三组分** | **`adaptive_k.csv`** |
-| `24_consistency.py` | 自洽性检验 | `consistency_*.csv` |
-| `25_iterative_expand.py` | 闭环补事件 | `iterative_expand.csv` |
-| `26_gene_level_fit.py` | 全基因联合估比例 | `gene_level_fit.csv` |
+| `17_subclone_ccf.py` | 事件偏差 | `subclone_ccf.csv` |
+| `18_baf_states.py` | 等位状态 | `baf_states.csv` |
+| **`30_adaptive_k_v2.py`** | **克隆比例（当前）** | **`adaptive_k_v2.csv`** |
+| `24_consistency.py` | 自洽性 | `consistency_*.csv` |
+| **`37_hmm_triangular.py`** | **逐基因克隆 CN（当前）** | **`hmm_tri_gene.csv`** |
+| `36_hmm_events.py` | 事件级 HMM | `hmm_events.csv` |
 
-### 早期实验（保留，非主线）
-`03–12`：scDNA 数据探索、伪 bulk、可辨识性证明、配对实验
-`19–22`：K=2 网格求解、克隆结构、矩阵分解（被 23 取代）
+### 已被取代（保留供对照）
+| 脚本 | 说明 |
+|---|---|
+| `23_adaptive_k.py` | v1，观测模型用小信号近似，**已作废**（10/27 分类不同） |
+| `19–22` | K=2 网格求解、克隆结构、矩阵分解 |
+| `25/26/31/32` | 闭环补事件、全基因拟合（覆盖 18%→100% 的尝试） |
+| `33/34` | 无 HMM 的整数对解法 |
+| `35` | 全局 σ 的 HMM（σ 估错，后验仅 0.48） |
+
+### 早期方法学（scDNA / 伪 bulk）
+`03–12`：CopyKit、rcCAE、伪 bulk 生成、NNLS、NMF、可辨识性证明、配对实验
 
 ### 验证
-`00_verify_all.py`（15 项检查）、`verify_v0_1.py`（数学性质）
+`00_verify_all.py`（15 项检查）、`verify_v0_1.py`
 
 ---
 
-## 4. 结果 ↔ 文档对照
+## 4. 结果 ↔ 文档
 
 | 文档 | 内容 |
 |---|---|
-| `docs/01–05` | 模型梳理、可辨识性证明、概念定义 |
-| `docs/06` | 老工具的精确数学 |
-| `docs/07–08` | 两个队列资产、配对关系 |
-| `docs/09–10` | 先验表构建与对齐 |
-| `docs/11–12` | 真实数据亚克隆尝试、BAF 接入 |
-| `docs/13–14` | 事件级枚举、克隆结构 |
-| `docs/15–17` | BAF 通道、K=3、κ→ρ 与 c_med 失败 |
-| `docs/18–19` | 三组分分解、**自适应 K 最终表** |
-| `docs/20` | 闭环扩展结果 |
+| `01–05` | 模型梳理、可辨识性证明、概念定义 |
+| `06` | 老工具的精确数学 |
+| `07–08` | 两个队列资产、配对关系 |
+| `09–10` | 先验表构建与对齐 |
+| `11–12` | 真实数据首次尝试、BAF 接入 |
+| `13–14` | 事件级枚举、克隆结构 |
+| `15–17` | BAF 通道、K=3、κ→ρ 与 c_med 失败 |
+| `18–19` | 三组分分解、自适应 K v1 |
+| `20` | 闭环扩展结果 |
+| **`21`** | **审阅意见修订（v2）与 v1/v2 差异** |
+| **`22`** | **全基因归属与分辨率极限** |
+| **`23`** | **逐基因克隆 CN：整数对解法** |
+| **`24`** | **距离加权 HMM** |
+| **`25`** | **三角约束 + 纯合缺失判定 + σ 修正** |
 
 ---
 
@@ -97,52 +119,59 @@ consistency_event.csv / consistency_gene.csv   （自洽性）
 
 | 文件 | 内容 |
 |---|---|
-| `data/panel27/r_matrix_fixed.tsv` | 每基因 r（14,040 行 = 27×520）|
-| `data/panel27/subclone_ccf.csv` | 每样本每事件的偏差 |
-| `data/panel27/rho_from_loh_baf.csv` | **纯度 ρ（26/27 例）** |
-| `data/panel27/adaptive_k.csv` | **最终：正常%/克隆A%/克隆B%** |
-| `data/prior/gastric_cnv_prior.csv` | 44 个事件的先验表 |
-| `data/prior/physical_pairs.csv` | 5 组物理配对 |
+| `data/panel27/r_matrix_fixed.tsv` | 每基因 r（14,040 行） |
+| `data/panel27/rho_from_loh_baf.csv` | **纯度 ρ（26/27）** |
+| `data/panel27/adaptive_k_v2.csv` | **★ 正常%/克隆A%/克隆B%（27 行）** |
+| **`data/panel27/hmm_tri_gene.csv`** | **★ 逐基因 (c_A,c_B) + 后验 + 歧义集合** |
+| `data/panel27/baf_states.csv` | 等位状态 |
+| `data/prior/gastric_cnv_prior.csv` | 44 个事件先验表 |
 
 ---
 
-## 6. 复现整条链
+## 6. 复现
 
 ```bash
 cd /personal_fast_storage/subclone
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 PY=/root/miniconda3/bin/python
 
-$PY scripts/29_build_r_matrix.py      # counts → r_matrix
-$PY scripts/28_baf_per_event.py       # 事件级 BAF
-$PY scripts/27_rho_from_baf.py        # ρ
-$PY scripts/17_subclone_ccf.py        # 事件 CCF
-$PY scripts/18_baf_states.py          # 等位状态
-$PY scripts/23_adaptive_k.py          # ★ 最终三组分
-$PY scripts/24_consistency.py         # 自洽性
+$PY scripts/29_build_r_matrix.py       # counts -> r_matrix
+$PY scripts/28_baf_per_event.py        # 事件级 BAF
+$PY scripts/27_rho_from_baf.py         # ρ
+$PY scripts/17_subclone_ccf.py         # 事件偏差
+$PY scripts/18_baf_states.py           # 等位状态
+$PY scripts/30_adaptive_k_v2.py        # ★ 克隆比例
+$PY scripts/37_hmm_triangular.py       # ★ 逐基因克隆 CN
 ```
 
 ---
 
-## 7. 外部依赖说明
+## 7. 外部依赖
 
-**已复制进本目录**（`data/external/`）：
-- `baf_sites_27.tsv`（1.4 MB）—— ρ 与等位状态的原始输入
+**已复制进本目录**：`data/external/baf_sites_27.tsv`（1.4 MB）
 
-**仍需外部路径**（仅重建上游数据时需要）：
-- `/projects/xts0010/buckets/zenith-xts0010/BeiZhong`——240 GB BAM pileup，只在 `16_run_multicov.py` 用到；
-  其产物 `counts.tsv` 已在本目录，**不做上游重建就不需要它**
-- `GC_zgca_hy_cnv_try/code_261204/resources/panel520.chr.bed`——只在 `13_build_gastric_prior.py` 用到；
-  先验表已在本目录
-
-**遗留**：有 10 个探索性中间 CSV（`w_vs_cmed.csv`、`arm_partial_*.csv`、`prior_variants.csv` 等）
-由临时脚本生成，没有对应 `.py`。它们只支撑 `docs/16–17` 里的分析，不影响主链。
+**仍需外部路径**（仅重建上游时需要，产物已在本地）：
+- `/projects/.../BeiZhong`：240 GB BAM pileup，只被 `16_run_multicov.py` 用到
+- `GC_zgca_hy_cnv_try/code_261204/resources/panel520.chr.bed`：只被 `13` 用到
 
 ---
 
-## 8. 已知边界
+## 8. 已知边界（重要）
 
-1. **倍性 c_med 不可识别**——中心化后 `median(c̄)=c_med` 恒等成立，方程无信息
-2. **绝对 CN 不可得**——δ 固定 ±1，而实测 g 最大 7.76（高水平扩增）
-3. **K ≥ 3 不被支持**——K=3 相对 K=2 改善中位仅 1.00×
-4. **基因层覆盖有限**——事件只覆盖约 18% 的基因
+1. **倍性 c_med 不可从数据识别**——中心化后 `median(c̄)=c_med` 恒等成立。
+   现固定 **c_med=2**：在 CN≤3/≤4 限制下，c_med=2 的整数格自洽率最高（docs/25）。
+2. **单基因的 (c_A,c_B) 在 w≈0.5 时不可分**——只能定 $c_A+c_B$。
+   43% 基因有唯一解，其余输出**歧义集合**（如 `(2,2)/(3,1)`）。
+3. **(1,0) 半合缺失仍有歧义**（后验 0.64）。
+4. **AMP 状态只标"超出常规"**，不给具体拷贝数。
+5. **QC**：count_T 和 count_N 均需 ≥2000；GATA4(584/806)、HLA-C(328/72) 已剔除。
+6. **v1 结果作废**：`adaptive_k.csv` 用的是小信号近似，10/27 分类与 v2 不同。
+
+---
+
+## 9. 尚未解决
+
+- K≥3（K=3 相对 K=2 改善中位 1.00×）
+- 绝对 CN 尺度（依赖 c_med）
+- 克隆进化树
+- 基因级覆盖：18% 先验事件的结论扩展到 82% 时可信度下降
