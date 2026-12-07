@@ -1,0 +1,45 @@
+event_id,cytoband,genes,chr,start,end,event_type,granularity,subtype,frequency,evidence_level,evidence_type,pairing_type,cooccur_with,mutually_exclusive_with,weight,panel_covered,panel_genes_on_event,panel_missing_genes,note,source_key
+AMP_ERBB2,17q12,ERBB2,chr17,39687913.0,39730426.0,amp,locus,all,4.3-14.9%,A,IHC/FISH+NGS+III期试验,physical,,,1.0,yes,ERBB2,,胃癌最重要的可药靶点；ToGA 试验确立曲妥珠单抗。17q12 扩增子通常同时含 GRB7/MIEN1/PGAP3（物理共扩增，不是生物学协同）,realworld_kr
+AMP_MET,7q31.2,MET,chr7,116672050.0,116798386.0,amp,locus,all,3.5-4.5%,A,NGS+FISH,none,,AMP_ERBB2,1.0,yes,MET,,MET 扩增是 EGFR-TKI 耐药机制之一；与 ERBB2 扩增倾向于不同病例（互斥）,realworld_kr
+AMP_FGFR2,10q26,FGFR2,chr10,121478331.0,121598458.0,amp,locus,all,5.1%,B,NGS+队列,none,,,0.5,yes,FGFR2,,FGFR2 扩增/融合；FGFR 抑制剂在研。多篇报告与弥漫型相关,realworld_kr
+AMP_EGFR,7p11.2,EGFR,chr7,55018819.0,55211628.0,amp,locus,all,3-5%,B,NGS,none,ARM_7p,,0.5,yes,EGFR,,EGFR 扩增在胃癌少于肺癌；常与 7p 臂级获得一起出现,cgh_gc
+AMP_KRAS,12p12.1,KRAS,chr12,25205245.0,25250936.0,amp,locus,all,3-6%,C,NGS,none,,,0.2,yes,KRAS,,以突变为主，扩增少见,literature
+AMP_CCND1,11q13.3,CCND1;FGF3;FGF4;FGF19,chr11,69641142.0,69819416.0,amp,locus,all,5-10%,B,NGS+CGH,physical,,,0.5,yes,CCND1;FGF3;FGF4;FGF19,,11q13 扩增子同时含 CCND1 和 FGF3/4/19——物理共扩增；FGFR 抑制剂试验常看这里,cgh_gc
+AMP_CCNE1,19q12,CCNE1,chr19,29811470.0,29824313.0,amp,locus,AFPGC,AFPGC 中显著富集,B,WES+PDX,statistical,AMP_ERBB2,,0.5,yes,CCNE1,,AFPGC（甲胎蛋白胃癌）预后差；CCNE1 与 ERBB2 扩增可同时出现，且各自独立预后不良,afpgc
+AMP_MYC,8q24.21,MYC,chr8,127735433.0,127742951.0,amp,locus,all,10-20%,B,CGH+WES,statistical,ARM_8q,,0.5,yes,MYC,,常伴随整条 8q 获得；AFPGC 中 8q24.21 扩增提示预后更差,afpgc
+AMP_MDM2,12q15,MDM2;CDK4,chr12,57747721.0,68845544.0,amp,locus,all,2-5%,C,CGH,physical,,,0.2,yes,MDM2;CDK4,,12q14-15 扩增子含 MDM2 与 CDK4；胃癌中少见，脂肪肉瘤更典型,cgh_gc
+AMP_9p24,9p24.1,JAK2;CD274;PDCD1LG2,chr9,4984389.0,5571282.0,amp,locus,EBV,EBV 亚型 ~15%,B,WES+表达,physical,,,0.5,yes,JAK2;CD274;PDCD1LG2,,EBV 阳性胃癌特征性扩增；同一扩增子含 JAK2 + PD-L1 + PD-L2（物理共扩增），是 PD-1 疗效的候选标志,ebv
+AMP_SOX2,3q26.33,SOX2,chr3,181711924.0,181714436.0,amp,locus,all,5-10%,C,CGH,statistical,ARM_3q,,0.2,yes,SOX2,,3q 扩增子上的常见靶点；与鳞样分化相关,cgh_gc
+AMP_PIK3CA,3q26.32,PIK3CA,chr3,179148113.0,179240093.0,amp,locus,all,少见,C,NGS,statistical,ARM_3q,,0.2,yes,PIK3CA,,以激活突变为主，扩增少,literature
+AMP_VEGFA,6p21.1,VEGFA,chr6,43770183.0,43786487.0,amp,locus,EAC,EAC 10-20%,C,NGS,none,,,0.2,yes,VEGFA,,食管腺癌更典型；胃癌数据较少,molec_path
+DEL_CDKN2A,9p21.3,CDKN2A,chr9,21967751.0,21995301.0,del,locus,all,纯合 10.7-19%,A,FISH+IHC+WES,physical,"DEL_CDKN2B,DEL_MTAP",,1.0,yes,CDKN2A,,9p21.3 共缺失的核心；纯合缺失是 IDH 突变星形细胞瘤分级依据，也是胃癌常见事件,9p21_tma
+DEL_CDKN2B,9p21.3,CDKN2B,chr9,22002902.0,22009305.0,del,locus,all,随 CDKN2A,A,FISH,physical,DEL_CDKN2A,,1.0,yes,CDKN2B,,与 CDKN2A 相距 ~35 kb，几乎总是同进同退,9p21_tma
+DEL_MTAP,9p21.3,MTAP,chr9,21802635.0,21937651.0,del,locus,all,10.3%,A,IHC+FISH,physical,DEL_CDKN2A,,1.0,yes,MTAP,,约 80-90% 的 9p21.3 纯合缺失同时含 MTAP 与 CDKN2A；MTAP 缺失 → PRMT5 抑制剂试验,mtap_gastric
+DEL_TP53,17p13.1,TP53,chr17,7661778.0,7687546.0,del,locus,all,LOH 高频,A,CGH+NGS,statistical,ARM_17p,,1.0,yes,TP53,,17p LOH 是胃癌最常见的缺失之一；常伴随 TP53 突变,cgh_gc
+DEL_SMAD4,18q21.2,SMAD4,chr18,51028527.0,51085045.0,del,locus,all,20-30%,B,CGH+NGS,statistical,ARM_18q,,0.5,yes,SMAD4,,18q 缺失的核心；肠型更常见,cgh_gc
+DEL_RB1,13q14.2,RB1,chr13,48303734.0,48599436.0,del,locus,all,10-20%,B,CGH,statistical,ARM_13q,,0.5,yes,RB1,,常与 13q 臂级缺失一起,cgh_gc
+DEL_PTEN,10q23.31,PTEN,chr10,87862637.0,87971930.0,del,locus,all,10-20%,B,CGH+NGS,statistical,,,0.5,yes,PTEN,,10q 缺失的核心；PIK3CA 突变与 PTEN 缺失互相富集,cgh_gc
+DEL_ARID1A,1p36.11,ARID1A,chr1,26693235.0,26782104.0,del,locus,all,CNV 较少,B,WES,none,,,0.5,yes,ARID1A,,以截短突变/甲基化为主，CNV 不是主要机制——不要把它当缺失先验,tcga_stad
+DEL_ATM,11q22.3,ATM,chr11,108222803.0,108369102.0,del,locus,all,10-20%,C,NGS,none,,,0.2,yes,ATM,,11q 缺失的一部分；与 HRD 相关,literature
+DEL_CDH1,16q22.1,CDH1,chr16,68737291.0,68835540.0,del,locus,diffuse,少见,B,WES,none,,,0.5,yes,CDH1,,弥漫型胃癌以 CDH1 突变/启动子甲基化为主，CNV 少见,tcga_stad
+DEL_BRCA2,13q13.1,BRCA2,chr13,32315085.0,32400268.0,del,locus,all,少见,C,NGS,statistical,ARM_13q,,0.2,yes,BRCA2,,HRD 相关；常随 13q 臂级缺失,literature
+ARM_1q,1q,,,,,gain,arm,CIN,常见,C,CGH+WES,statistical,"ARM_8q,ARM_20q",,0.2,arm-mapped,ABL2;AKT3;BRINP3;BTG2;CDC73;DDR2;FH;H3-3A;H3-4;H3C13;IKBKE;IL10;MCL1;MDM4;NTRK1;PARP1;PIK3C2B;RIT1;SDHC;SPTA1;TRIM58,,CIN 型胃癌常见臂级获得,cin_gc
+ARM_3q,3q,,,,,gain,arm,CIN,常见,C,CGH+WES,statistical,"AMP_SOX2,AMP_PIK3CA",,0.2,arm-mapped,ATR;BCL6;DCUN1D1;EPHB1;ETV5;FGF12;FOXL2;GATA2;GSK3B;KLHL6;MAP3K13;PIK3CA;PIK3CB;PRKCI;SOX2;TERC;TIPARP;TP63,,含 SOX2 / PIK3CA 位点；3q26 扩增子是常见靶区,cin_gc
+ARM_5p,5p,,,,,gain,arm,CIN,常见,C,CGH,statistical,,,0.2,arm-mapped,CDH18;FGF10;IL7R;RICTOR;SDHA;TERT,,,cin_gc
+ARM_7p,7p,,,,,gain,arm,CIN,常见,C,CGH+WES,statistical,ARM_8q,,0.2,arm-mapped,CARD11;EGFR;IKZF1;INHBA;PMS2;RAC1,,含 EGFR 位点,cin_gc
+ARM_7q,7q,,,,,gain,arm,CIN,常见,C,CGH+WES,statistical,ARM_7p,,0.2,arm-mapped,BRAF;CDK6;EPHB4;EZH2;GRM3;HGF;KEL;KMT2C;MAGI2;MET;PIK3CG;RHEB;SMO;XRCC2,,含 MET 位点,cin_gc
+ARM_8q,8q,,,,,gain,arm,CIN,最常见,B,CGH+WES,statistical,"ARM_20q,ARM_7p",,0.5,arm-mapped,CSMD3;LYN;MYC;NBN;PREX2;PRKDC;RAD21;RECQL4;RSPO2;RUNX1T1;SOX17,,CIN 型最突出的臂级获得；含 MYC,cin_gc
+ARM_13q,13q,,,,,loss,arm,all,常见,B,CGH+WES,statistical,"DEL_RB1,DEL_BRCA2",,0.5,arm-mapped,BRCA2;CDK8;CUL4A;DIS3;ERCC5;FGF14;FLT1;FLT3;FOXO1;IRS2;LATS2;RB1,,含 RB1/BRCA2；文献里 13q 两个方向都报过，这里按'缺失'记（与 RB1 一致）,cgh_gc
+ARM_20q,20q,,,,,gain,arm,CIN,常见,B,CGH+WES,statistical,"ARM_8q,ARM_20p",,0.5,arm-mapped,ARFRP1;ASXL1;AURKA;BCL2L1;DNMT3B;GNAS;NCOA3;PTPRT;SDC4;SRC;TOP1;ZNF217,,与 8q 一起构成 CIN 型的标志性模式,cin_gc
+ARM_20p,20p,,,,,gain,arm,CIN,常见,C,CGH,statistical,ARM_20q,,0.2,arm-mapped,PAK5,,,cin_gc
+ARM_19q,19q,,,,,gain,arm,CIN,常见,C,CGH,statistical,,,0.2,arm-mapped,AKT2;AXL;BBC3;CCNE1;CD79A;CEBPA;CIC;ERCC1;ERCC2;POLD1;PPP2R1A,,含 CCNE1 位点,cin_gc
+ARM_17q,17q,,,,,gain,arm,CIN,常见,C,CGH,statistical,,,0.2,arm-mapped,AXIN2;BRCA1;BRIP1;CD79B;CDK12;ERBB2;ETV4;GNA13;H3-3B;HOXB13;MIR21;NF1;PPM1D;PRKAR1A;RAD51C;RAD51D;RARA;RNF43;RPTOR;SOX9;SPOP;SRSF2;STAT3;STAT5A;STAT5B;TOP2A,,含 ERBB2 位点,cin_gc
+ARM_4q,4q,,,,,loss,arm,all,常见,C,CGH+WES,statistical,ARM_6q,,0.2,arm-mapped,ABRAXAS1;EIF4E;EPHA5;FAT1;FBXW7;INPP4B;IRF2;KDR;KIT;PDGFRA;TET2,,与 6q 缺失常同时出现（AFPGC 也报）,afpgc
+ARM_5q,5q,,,,,loss,arm,all,常见,C,CGH,statistical,,,0.2,arm-mapped,APC;CD74;CHD1;CSF1R;CTNNA1;FGFR4;FLT4;GABRA6;MAP3K1;MSH3;NPM1;NSD1;PDGFRB;PIK3R1;PLK2;RAD50;RASA1;SNCAIP,,含 APC/PIK3R1,cgh_gc
+ARM_6q,6q,,,,,loss,arm,all,常见,C,CGH+WES,statistical,ARM_4q,,0.2,arm-mapped,ARID1B;CCN6;EPHA7;ESR1;EZR;FYN;HDAC2;IFNGR1;LATS1;PNRC1;PRDM1;PRKN;QKI;ROS1;SGK1;TNFAIP3;ZBTB2,,,afpgc
+ARM_8p,8p,,,,,loss,arm,all,常见,C,CGH,statistical,,,0.2,arm-mapped,CSMD1;FGFR1;GATA4;KAT6A;NKX3-1;NRG1;NSD3;PPP2R2A;WRN;ZNF703,,常与 8q 获得同时出现（等臂染色体式改变）,cgh_gc
+ARM_9p,9p,,,,,loss,arm,all,常见,B,CGH+WES,statistical,"DEL_CDKN2A,ARM_17p",,0.5,arm-mapped,CD274;CDKN2A;CDKN2B;FANCG;JAK2;MTAP;PAX5;PDCD1LG2;PTPRD;TEK,,9p 缺失的核心是 9p21.3；9p 整臂缺失比单基因缺失更常见,cin_gc
+ARM_14q,14q,,,,,loss,arm,CIN,常见,C,CGH,statistical,,,0.2,arm-mapped,AKT1;BCL2L2;DICER1;FANCM;FOXA1;HSP90AA1;MAX;MLH3;NFKBIA;NKX2-1;PARP2;RAD51B;TSHR;XRCC3,,,cgh_gc
+ARM_17p,17p,,,,,loss,arm,all,最常见,B,CGH+WES,statistical,"DEL_TP53,ARM_9p",,0.5,arm-mapped,ALOX12B;AURKB;FLCN;GID4;GPS2;MAP2K4;NCOR1;RPA1;TP53,,含 TP53；17p LOH 是胃癌最高频的缺失,cin_gc
+ARM_18q,18q,,,,,loss,arm,all,常见,B,CGH+WES,statistical,DEL_SMAD4,,0.5,arm-mapped,BCL2;GATA6;MALT1;PIK3C3;SMAD2;SMAD4,,含 SMAD4/DCC；肠型更常见,cgh_gc
+ARM_21q,21q,,,,,loss,arm,all,较少,C,CGH,statistical,,,0.2,arm-mapped,ERG;ICOSLG;RUNX1;TMPRSS2;U2AF1,,,cgh_gc

@@ -1,0 +1,6 @@
+group_id,cytoband,genes,n_genes_in_group,n_on_panel,on_panel,missing,chr,start,end,span_kb,merge_rule,reason
+PHYS_9p21,9p21.3,CDKN2A;CDKN2B;MTAP,3,3,CDKN2A;CDKN2B;MTAP,,NC_000009.12,21802635,22009305,206,合并为一个 CN 变量（不是两个可独立开关的事件）,9p21.3 上三基因相距 35–100 kb；80–90% 的纯合缺失同时丢三者
+PHYS_11q13,11q13.3,CCND1;FGF3;FGF4;FGF19,4,4,CCND1;FGF19;FGF3;FGF4,,NC_000011.10,69641142,69819416,178,合并为一个 CN 变量（不是两个可独立开关的事件）,11q13.3 同一扩增子
+PHYS_12q14,12q14-15,MDM2;CDK4,2,2,CDK4;MDM2,,NC_000012.12,57747721,68845544,11097,合并为一个 CN 变量（不是两个可独立开关的事件）,12q14-15 同一扩增子
+PHYS_9p24,9p24.1,JAK2;CD274;PDCD1LG2,3,3,CD274;JAK2;PDCD1LG2,,NC_000009.12,4984389,5571282,586,合并为一个 CN 变量（不是两个可独立开关的事件）,EBV 亚型特征扩增子（JAK2 + PD-L1 + PD-L2）
+PHYS_17q12,17q12,ERBB2,1,1,ERBB2,,NC_000017.11,39687913,39730426,42,合并为一个 CN 变量（不是两个可独立开关的事件）,17q12 扩增子；GRB7/MIEN1/PGAP3 不在 520 panel 上

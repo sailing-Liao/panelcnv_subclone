@@ -1,0 +1,26 @@
+{
+  "description": "胃癌 CNV 先验表（gene/locus/arm 三级）",
+  "coordinates": "来自 code_261204/resources/panel520.chr.bed（gene body, hg38）",
+  "pairing_type": {
+    "physical": "同一扩增子/缺失位点，CN 必然相同（硬配对）",
+    "statistical": "跨样本统计共现，软配对（可被数据推翻）",
+    "none": "单事件"
+  },
+  "evidence_level": {
+    "A": "指南/常规临床检测",
+    "B": "大样本或湿实验验证",
+    "C": "队列统计/教科书印象"
+  },
+  "sources": {
+    "tcga_stad": "TCGA STAD, Nature 2014 (Bass et al.)",
+    "realworld_kr": "Korean real-world GC genomic landscape, JCO PO 2025",
+    "mtap_gastric": "MTAP loss in GI cancers, Sci Rep 2026",
+    "9p21_tma": "9p21 deletion TMA (3,922 tumors), 2024",
+    "afpgc": "AFPGC WES, Nat Commun 2021 (s41467-021-24170-0)",
+    "cin_gc": "Chromosomal instability in gastric cancer (review)",
+    "cgh_gc": "Gastric cancer CGH studies (Wu et al. 2001 等)",
+    "ebv": "EBV-positive gastric cancer landscape, Gastric Cancer 2021",
+    "molec_path": "Molecular pathology of gastroesophageal cancer",
+    "literature": "综述/队列汇总，未逐条核实"
+  }
+}

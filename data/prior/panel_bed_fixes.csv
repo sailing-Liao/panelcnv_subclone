@@ -1,0 +1,5 @@
+item,problem,detail,impact,fix,status
+SMAD4 / ARM_18q,BED 写错染色体 accession,panel520.NC.bed 用 NC_000018.12；hg38 应为 NC_000018.10,27/27 样本 count=0，18q 先验完全不可用,"改字符串后实测 16,348 reads（已用 bedtools multicov 在 BP2002015F_S6 上验证）",可直接修
+PTEN,r_matrix 列为空,"r_matrix 里 count_T 中位 2；直接对同一 BAM multicov 得 15,286 reads",10q/PTEN 先验不可用,重跑 A 模块（multicov + 归一化）,需重跑
+CDKN2A / CDKN2B,pipeline blacklist,sd_excess 0.42 / 0.78（偏高），但 median_count 73k / 33k，数据充足,9p21 先验只剩 MTAP 单基因（5/27），证据很弱,亚克隆分析时从 blacklist 放出，改为'高噪声基因'单独建模,可放出
+ARM_18q,依赖 SMAD4,18q 上的 panel 基因本来就少（6 个），SMAD4 占权重最大,18q loss 无法评估,随 SMAD4 一起修复,随 SMAD4
