@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .DS_Store
+
+# 大文件：解压出来的 scDNA CNV 矩阵（每个 1.9-2.9 GB，可由 zip 还原）
+data/scdna_gc/extract/
+# 原始压缩包本身也不入库
+GC_scDNA_matrix.zip
