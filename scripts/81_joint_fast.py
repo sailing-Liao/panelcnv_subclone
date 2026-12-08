@@ -84,12 +84,13 @@ def main():
                         for c in cl:
                             f=float(sum(w[k] for k in c))
                             for dl in (-2,-1,1,2,3):
-                                C=2+f*dl
-                                if C<0.5 or C>12: continue
-                                ll_cn=-0.5*((e["cn"]-C)/e["sig"])**2-np.log(e["sig"])
-                                D=2*(1-Rp)+Rp*C
-                                for a in range(0,int(np.ceil(C))+1):
-                                    b=C-a
+                                Cc=2+dl                 # clade 的 CN（整数）
+                                Ca=2+f*dl               # 平均 CN
+                                if Cc<0 or Ca<0.5 or Ca>12: continue
+                                ll_cn=-0.5*((e["cn"]-Ca)/e["sig"])**2-np.log(e["sig"])
+                                D=2*(1-Rp)+Rp*Ca
+                                for a in range(0,Cc+1):
+                                    b=Cc-a
                                     p1=((1-Rp)+Rp*((1-f)+f*a))/D
                                     p2=((1-Rp)+Rp*((1-f)+f*b))/D
                                     if e["n"].size:

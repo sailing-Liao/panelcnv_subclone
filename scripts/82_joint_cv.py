@@ -51,11 +51,12 @@ def bb(a,n,p,kappa=KAPPA):
             +gammaln(a+al)-gammaln(al)+gammaln(n-a+be)-gammaln(be)
             -gammaln(n+al+be)+gammaln(al+be))
 
-def baf_ll(alt,n,f,C,a,Rp):
+def baf_ll(alt,n,f,Cc,Ca,a,Rp):
+    """Cc = clade 的 CN（整数），Ca = 平均 CN（决定分母）"""
     if n.size==0: return 0.0
-    D=2*(1-Rp)+Rp*C
+    D=2*(1-Rp)+Rp*Ca
     p1=((1-Rp)+Rp*((1-f)+f*a))/D
-    p2=((1-Rp)+Rp*((1-f)+f*(C-a)))/D
+    p2=((1-Rp)+Rp*((1-f)+f*(Cc-a)))/D
     l1=bb(alt,n,p1); l2=bb(alt,n,p2)
     return float(np.logaddexp(np.sum(l1),np.sum(l2))-np.log(2))
 
@@ -101,14 +102,14 @@ def main():
                         for c in cl:
                             f=float(sum(w[k] for k in c))
                             for dl in (-2,-1,1,2,3):
-                                C=2+f*dl
-                                if C<0.5 or C>12: continue
-                                llcn=-0.5*((e["cn"]-C)/e["sig"])**2-np.log(e["sig"])
-                                for a in range(0,int(np.ceil(C))+1):
-                                    v=llcn+baf_ll(e["a0"],e["n0"],f,C,a,Rp)
-                                    if v>b: b=v; arg=(f,C,a)
+                                Cc=2+dl; Ca=2+f*dl
+                                if Cc<0 or Ca<0.5 or Ca>12: continue
+                                llcn=-0.5*((e["cn"]-Ca)/e["sig"])**2-np.log(e["sig"])
+                                for a in range(0,Cc+1):
+                                    v=llcn+baf_ll(e["a0"],e["n0"],f,Cc,Ca,a,Rp)
+                                    if v>b: b=v; arg=(f,Cc,Ca,a)
                         tr+=b
-                        if arg: te+=baf_ll(e["a1"],e["n1"],arg[0],arg[1],arg[2],Rp)
+                        if arg: te+=baf_ll(e["a1"],e["n1"],arg[0],arg[1],arg[2],arg[3],Rp)
                     if K not in best or tr>best[K][0]: best[K]=(tr,te,tname,w)
         if not best: continue
         rec=dict(sample=s,rho=round(Rp,3),n_events=len(ev))
