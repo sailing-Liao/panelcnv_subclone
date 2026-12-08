@@ -14,6 +14,7 @@ import numpy as np, pandas as pd
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
 TK="data/panel27/tree_k.csv"
 OUT_G="data/panel27/gene_cn_tree.csv"; OUT_S="data/panel27/gene_cn_tree_summary.csv"
+OUT_P="data/panel27/gene_cn_prob.csv"
 CMAX=4; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
 DELTAS=[-2,-1,1,2]
 
@@ -117,10 +118,68 @@ def main():
                          snr_min=round(float(min(w)/np.median(sig)),2),
                          pct_unchanged=round(100*float(np.mean([states[j][2]==0 for j in mk])),1)))
     G=pd.concat(out,ignore_index=True); S_=pd.DataFrame(summ)
+    # ---- 边缘化得到每个克隆在每个基因上的 P(CN=c)
+    probs=[]
+    for s,d in R.groupby("sample"):
+        Rp=rho.get(s,np.nan)
+        if not np.isfinite(Rp): continue
+        cand=TK_[TK_["sample"]==s].sort_values("R2",ascending=False)
+        if not len(cand): continue
+        pick=None
+        for K in (3,2,4):
+            x=cand[cand.K==K]
+            if len(x) and int(x.tiny.iloc[0])==0: pick=x.iloc[0]; break
+        if pick is None: pick=cand.iloc[0]
+        K=int(pick.K); tstr=str(pick.tree)
+        w=np.array([float(x) for x in str(pick.w).split("/")])
+        cl=parse_clades(tstr)
+        d2=d.sort_values(["chrnum","start"]).reset_index(drop=True)
+        dev=d2.r.values-np.median(d2.r.values)
+        cbar=2.0+(2**dev-1)*2.0/Rp
+        poisson=np.sqrt(1/np.maximum(d2.count_T.values,1)+1/np.maximum(d2.count_N.values,1))/np.log(2)
+        sig=np.sqrt(SIG_FLOOR**2+poisson**2)*2*np.log(2)/Rp
+        states=[]
+        for c in cl:
+            if len(c)==0: states.append((tuple(2 for _ in range(K)),)); continue
+            for dl in DELTAS:
+                cc=tuple(2+dl if k in c else 2 for k in range(K))
+                if all(0<=x<=CMAX for x in cc): states.append((cc,))
+        mu=np.array([sum(w[k]*st[0][k] for k in range(K)) for st in states])
+        Sx=len(states)
+        E=np.exp(-0.5*((cbar[:,None]-mu[None,:])/sig[:,None])**2); E=np.clip(E,1e-300,None)
+        gap=np.full(len(d2),np.inf)
+        gap[1:]=np.where(d2.chrnum.values[1:]==d2.chrnum.values[:-1],
+                         np.maximum(d2.start.values[1:]-d2.start.values[:-1],1.0),np.inf)
+        A=np.zeros((len(d2),Sx)); A[0]=E[0]/max(E[0].sum(),1e-300)
+        for t in range(1,len(d2)):
+            e=min(max(max(1-np.exp(-gap[t]/L) if np.isfinite(gap[t]) else 1.0,P_FLOOR),0),0.999)
+            T=(1-e)*np.eye(Sx)+e*np.full((Sx,Sx),1.0/Sx)
+            u=E[t]*(A[t-1]@T); A[t]=u/max(u.sum(),1e-300)
+        Bm=np.zeros((len(d2),Sx)); Bm[-1]=1.0
+        for t in range(len(d2)-2,-1,-1):
+            e=min(max(max(1-np.exp(-gap[t+1]/L) if np.isfinite(gap[t+1]) else 1.0,P_FLOOR),0),0.999)
+            T=(1-e)*np.eye(Sx)+e*np.full((Sx,Sx),1.0/Sx)
+            v=T@(E[t+1]*Bm[t+1]); Bm[t]=v/max(v.sum(),1e-300)
+        post=A*Bm; post/=np.maximum(post.sum(1,keepdims=True),1e-300)
+        for k in range(K):
+            M=np.zeros((Sx,CMAX+1))
+            for j,st in enumerate(states): M[j,st[0][k]]=1.0
+            P=post@M                      # (n, CMAX+1)
+            mean=(P*np.arange(CMAX+1)).sum(1)
+            ent=-(np.where(P>0,P*np.log(P+1e-300),0)).sum(1)
+            for i in range(len(d2)):
+                row=dict(sample=s,gene=d2.gene.values[i],clone=k+1,
+                         w=round(float(w[k]),2))
+                for c in range(CMAX+1): row[f"P_CN{c}"]=round(float(P[i,c]),3)
+                row["mean_CN"]=round(float(mean[i]),2)
+                row["entropy"]=round(float(ent[i]),3)
+                probs.append(row)
+    pd.DataFrame(probs).to_csv(OUT_P,index=False)
     G.to_csv(OUT_G,index=False); S_.to_csv(OUT_S,index=False)
     print(S_.to_string(index=False))
     print(f"\n平均后验 {S_.mean_post.median():.3f}；后验>=0.8 占比 {S_.pct_post80.median()*100:.0f}%")
     print(f"K 分布: {S_.K.value_counts().sort_index().to_dict()}")
     print(f"写出 {OUT_G} ({len(G)} 行)")
+    print(f"写出 {OUT_P}（每基因每克隆的 P(CN=0..{CMAX})）")
 
 if __name__=="__main__": main()
