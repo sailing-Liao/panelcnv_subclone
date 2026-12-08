@@ -30,11 +30,10 @@ STEPS = [
     ("28_baf_per_event.py",  "data/panel27/baf_per_event.csv"),
     ("17_subclone_ccf.py",   "data/panel27/subclone_ccf.csv"),
     ("18_baf_states.py",     "data/panel27/baf_states.csv"),
-    ("42_k_sweep.py",        "data/panel27/k_sweep.csv"),
-    ("43_tree_subsets.py",   "data/panel27/tree_fit.csv"),
-    ("44_tree_constrained.py","data/panel27/tree_orientation.csv"),
-    ("45_tree_k.py",          "data/panel27/tree_k.csv"),
-    ("46_gene_hmm_tree.py",   "data/panel27/gene_cn_tree.csv"),
+    ("69_combined_prior.py", "data/prior/combined_prior.csv"),
+    ("71_corrected_K.py",    "data/panel27/corrected_gene_K.csv"),
+    ("45_tree_k.py",         "data/panel27/tree_k.csv"),
+    ("46_gene_hmm_tree.py",  "data/panel27/gene_cn_tree.csv"),
 ]
 OUT = "data/panel27/final_report.csv"
 
@@ -54,24 +53,12 @@ def run_steps(force=False):
 
 def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
-    kw  = pd.read_csv("data/panel27/k_sweep.csv")
-    tr  = pd.read_csv("data/panel27/tree_fit.csv")
-    to  = pd.read_csv("data/panel27/tree_orientation.csv")
-    tk  = pd.read_csv("data/panel27/tree_k.csv")
-    gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv")
+    ck  = pd.read_csv("data/panel27/corrected_gene_K.csv").set_index("sample")
+    gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
+    cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
 
-    # 选 K：优先 K=3（无小克隆且 R² 明显更高），否则 K=2
-    kchoice = {}
-    for s, x in tk.groupby("sample"):
-        x = x.sort_values("K")
-        ok3 = x[(x.K == 3) & (x.tiny == 0)]
-        if len(ok3):
-            r2_2 = float(x[x.K == 2].R2.iloc[0]) if len(x[x.K == 2]) else -9
-            r2_3 = float(ok3.R2.max())
-            kchoice[s] = 3 if (r2_3 - r2_2) >= 0.05 else 2
-        else:
-            kchoice[s] = 2
+    kchoice = {s: int(r.K_bic) for s, r in ck.iterrows()}
 
     rows = []
     for s in sorted(rho.index):
@@ -81,27 +68,19 @@ def build_report():
             rec["status"] = "无纯度"
             rows.append(rec); continue
         rec["K"] = kchoice.get(s, 1)
-        x = tk[(tk["sample"] == s) & (tk.K == rec["K"])]
-        if len(x):
-            rec["fit_R2"] = float(x.R2.iloc[0])
-            rec["fit_rmse"] = float(x.rmse.iloc[0])
-            rec["tree"] = str(x.tree.iloc[0])
-            rec["w"] = str(x.w.iloc[0])
-        o = to[to["sample"] == s]
-        if len(o):
-            rec["orientation_genome"] = o.prefer.iloc[0]
-            rec["orientation_prior"] = o.prior_impl.iloc[0]
-            rec["orientation_gain"] = float(o.gain.iloc[0])
-            rec["orientation_agree"] = ("是" if o.prefer.iloc[0] == o.prior_impl.iloc[0]
-                                        else ("—" if o.prior_impl.iloc[0] == "?" else "否"))
-        gsum = gs[gs["sample"] == s]
-        if len(gsum):
-            rec["gene_post_median"] = float(gsum.mean_post.iloc[0])
-            rec["gene_pct_post80"] = round(100*float(gsum.pct_post80.iloc[0]), 1)
-            rec["wmin"] = float(gsum.wmin.iloc[0])
-            rec["snr_min"] = float(gsum.snr_min.iloc[0])
-            rec["minor_resolvable"] = "是" if rec["snr_min"] >= 1.0 else "否"
-            rec["pct_unchanged"] = float(gsum.pct_unchanged.iloc[0])
+        if s in ck.index:
+            r=ck.loc[s]
+            rec["tree"]=str(r[f"tree_K{rec['K']}"])
+            rec["w"]=str(r[f"w_K{rec['K']}"])
+            rec["n_events"]=int(r.n_events)
+            rec["mean_icc"]=float(r.mean_icc)
+        if s in gs.index:
+            g=gs.loc[s]
+            rec["gene_post_median"]=float(g.mean_post)
+            rec["gene_pct_post80"]=round(100*float(g.pct_post80),1)
+            rec["snr_min"]=float(g.snr_min)
+            rec["minor_resolvable"]="是" if rec["snr_min"]>=1.0 else "否"
+            rec["pct_unchanged"]=float(g.pct_unchanged)
         rec["status"] = "完成"
         rows.append(rec)
     T = pd.DataFrame(rows)
@@ -114,9 +93,8 @@ def main():
     run_steps(force)
     print("\n=== 汇总")
     T = build_report()
-    cols = [c for c in ["sample","status","rho","K","tree","w","normal_pct",
-                        "clone1_pct","clone2_pct","clone3_pct",
-                        "gene_post_median","gene_pct_post80","snr_min","minor_resolvable"] if c in T]
+    cols = [c for c in ["sample","status","rho","K","normal_pct","clone1_pct","clone2_pct",
+                        "clone3_pct","tree","w","gene_post_median","snr_min"] if c in T]
     print(T[cols].to_string(index=False))
     print(f"\n完成 {int((T.status=='完成').sum())}/{len(T)}；写出 {OUT}")
 

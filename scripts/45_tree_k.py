@@ -18,7 +18,7 @@ import itertools
 import numpy as np, pandas as pd
 
 CCF="data/panel27/subclone_ccf.csv"; STATES="data/panel27/baf_states.csv"
-RHO="data/panel27/rho_from_loh_baf.csv"; PRIOR="data/prior/gastric_cnv_prior.csv"
+RHO="data/panel27/rho_from_loh_baf.csv"; PRIOR="data/prior/combined_prior.csv"
 OUT="data/panel27/tree_k.csv"; OUT_M="data/panel27/tree_k_matrix.csv"
 
 def trees(leaves):
@@ -57,7 +57,7 @@ def main():
     S=pd.read_csv(STATES)[["sample","event","state","cn"]]
     D=C.merge(S,on=["sample","event"],how="left")
     rho=pd.read_csv(RHO).set_index("sample").rho.to_dict()
-    dt={r["event_id"]:r["event_type"] for r in pd.read_csv(PRIOR).to_dict("records")}
+    dt={r["event_id"]:r["etype"] for r in pd.read_csv(PRIOR).to_dict("records")}
     def dl(st,cn,e):
         if st=="CNLOH": return 0.0
         if np.isfinite(cn) and cn!=2: return float(cn)-2.0

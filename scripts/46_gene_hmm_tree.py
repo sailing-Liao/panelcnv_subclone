@@ -12,7 +12,7 @@ import itertools
 import numpy as np, pandas as pd
 
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
-TK="data/panel27/tree_k.csv"
+TK="data/panel27/corrected_gene_K.csv"
 OUT_G="data/panel27/gene_cn_tree.csv"; OUT_S="data/panel27/gene_cn_tree_summary.csv"
 OUT_P="data/panel27/gene_cn_prob.csv"
 CMAX=4; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
@@ -61,16 +61,11 @@ def main():
     for s,d in R.groupby("sample"):
         Rp=rho.get(s,np.nan)
         if not np.isfinite(Rp): continue
-        cand=TK_[TK_["sample"]==s].sort_values("R2",ascending=False)
+        cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
-        # 选 K：优先 K=3（无 tiny），否则 K=2
-        pick=None
-        for K in (3,2,4):
-            x=cand[cand.K==K]
-            if len(x) and int(x.tiny.iloc[0])==0: pick=x.iloc[0]; break
-        if pick is None: pick=cand.iloc[0]
-        K=int(pick.K); tstr=str(pick.tree)
-        w=np.array([float(x) for x in str(pick.w).split("/")])
+        pick=cand.iloc[0]
+        K=int(pick.K_bic); tstr=str(getattr(pick,f"tree_K{K}"))
+        w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d=d.sort_values(["chrnum","start"]).reset_index(drop=True)
         dev=d.r.values-np.median(d.r.values)
@@ -123,15 +118,11 @@ def main():
     for s,d in R.groupby("sample"):
         Rp=rho.get(s,np.nan)
         if not np.isfinite(Rp): continue
-        cand=TK_[TK_["sample"]==s].sort_values("R2",ascending=False)
+        cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
-        pick=None
-        for K in (3,2,4):
-            x=cand[cand.K==K]
-            if len(x) and int(x.tiny.iloc[0])==0: pick=x.iloc[0]; break
-        if pick is None: pick=cand.iloc[0]
-        K=int(pick.K); tstr=str(pick.tree)
-        w=np.array([float(x) for x in str(pick.w).split("/")])
+        pick=cand.iloc[0]
+        K=int(pick.K_bic); tstr=str(getattr(pick,f"tree_K{K}"))
+        w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d2=d.sort_values(["chrnum","start"]).reset_index(drop=True)
         dev=d2.r.values-np.median(d2.r.values)
@@ -174,6 +165,14 @@ def main():
                 row["mean_CN"]=round(float(mean[i]),2)
                 row["entropy"]=round(float(ent[i]),3)
                 probs.append(row)
+            if k==K-1:
+                # 所有克隆同时为 CN=0 的联合概率（直接从状态后验算）
+                Mj=np.zeros(Sx)
+                for j,st in enumerate(states):
+                    if all(st[0][kk]==0 for kk in range(K)): Mj[j]=1.0
+                pj=post@Mj
+                for i in range(len(d2)):
+                    probs[-len(d2)+i]["P_all_CN0"]=round(float(pj[i]),3)
     pd.DataFrame(probs).to_csv(OUT_P,index=False)
     G.to_csv(OUT_G,index=False); S_.to_csv(OUT_S,index=False)
     print(S_.to_string(index=False))

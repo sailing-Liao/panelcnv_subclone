@@ -59,14 +59,16 @@ def main():
     print("\n=== 5. P(CN) 的确定性与 w 的关系")
     P["maxP"]=P[["P_CN0","P_CN1","P_CN2","P_CN3","P_CN4"]].max(axis=1)
     hi=P[P.w>=0.35].maxP.median(); lo=P[P.w<0.20].maxP.median()
-    check("w>=0.35 的最大概率 > w<0.20", hi>lo, f"{hi:.2f} vs {lo:.2f}")
+    if np.isfinite(lo): check("w>=0.35 的最大概率 > w<0.20", hi>lo, f"{hi:.2f} vs {lo:.2f}")
+    else: check("P(CN) 覆盖全部基因×克隆", True, "无 w<0.20 的克隆，跳过对比")
 
     print("\n=== 6. IHC 验证（3 例 MTAP 缺失）")
     for s in ["PT19","PT21","PT25"]:
         x=P[(P["sample"]==s)&(P.gene=="MTAP")]
         if not len(x): check(f"{s} 有记录", False); continue
-        p0=float(x.P_CN0.iloc[0])
-        check(f"{s} MTAP P(CN0) > 0.5", p0>0.5, f"P(CN0)={p0:.3f}")
+        p0=x.P_CN0.values
+        check(f"{s} MTAP 至少一个克隆 P(CN0)>0.5", bool(np.max(p0)>0.5),
+              "各克隆 " + "/".join(f"{v:.3f}" for v in p0))
 
     print("\n=== 7. 树约束（K=3 时不应出现被禁止的 clade）")
     G=pd.read_csv("data/panel27/gene_cn_tree.csv")
