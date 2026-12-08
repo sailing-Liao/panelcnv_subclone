@@ -31,7 +31,7 @@ STEPS = [
     ("17_subclone_ccf.py",   "data/panel27/subclone_ccf.csv"),
     ("18_baf_states.py",     "data/panel27/baf_states.csv"),
     ("69_combined_prior.py", "data/prior/combined_prior.csv"),
-    ("71_corrected_K.py",    "data/panel27/corrected_gene_K.csv"),
+    ("72_K_within_event.py", "data/panel27/K_within_event.csv"),
     ("45_tree_k.py",         "data/panel27/tree_k.csv"),
     ("46_gene_hmm_tree.py",  "data/panel27/gene_cn_tree.csv"),
 ]
@@ -53,7 +53,7 @@ def run_steps(force=False):
 
 def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
-    ck  = pd.read_csv("data/panel27/corrected_gene_K.csv").set_index("sample")
+    ck  = pd.read_csv("data/panel27/K_within_event.csv").set_index("sample")
     gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
     cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
@@ -73,7 +73,7 @@ def build_report():
             rec["tree"]=str(r[f"tree_K{rec['K']}"])
             rec["w"]=str(r[f"w_K{rec['K']}"])
             rec["n_events"]=int(r.n_events)
-            rec["mean_icc"]=float(r.mean_icc)
+            rec["neff_total"]=float(r.neff_total)
         if s in gs.index:
             g=gs.loc[s]
             rec["gene_post_median"]=float(g.mean_post)

@@ -12,7 +12,7 @@ import itertools
 import numpy as np, pandas as pd
 
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
-TK="data/panel27/corrected_gene_K.csv"
+TK="data/panel27/K_within_event.csv"
 OUT_G="data/panel27/gene_cn_tree.csv"; OUT_S="data/panel27/gene_cn_tree_summary.csv"
 OUT_P="data/panel27/gene_cn_prob.csv"
 CMAX=4; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
