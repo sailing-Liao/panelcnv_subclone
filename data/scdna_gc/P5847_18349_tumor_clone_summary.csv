@@ -1,0 +1,4 @@
+sample,K,silhouette,clone,n_cells,frac,mean_ploidy
+P5847_18349_tumor,3,0.533,clone1,362,0.552,1.94
+P5847_18349_tumor,3,0.533,clone2,179,0.273,1.95
+P5847_18349_tumor,3,0.533,clone3,115,0.175,2.08

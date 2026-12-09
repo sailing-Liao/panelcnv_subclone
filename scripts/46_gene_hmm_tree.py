@@ -12,10 +12,10 @@ import itertools
 import numpy as np, pandas as pd
 
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
-TK="data/panel27/joint_tree.csv"
+TK="data/panel27/joint_v2.csv"
 OUT_G="data/panel27/gene_cn_tree.csv"; OUT_S="data/panel27/gene_cn_tree_summary.csv"
 OUT_P="data/panel27/gene_cn_prob.csv"
-CMAX=4; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
+CMAX=6; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
 DELTAS=[-2,-1,1,2]
 
 def leaves_of(tree):
@@ -107,6 +107,14 @@ def main():
         g["carried_by"]=["+".join(str(x+1) for x in sorted(states[j][1])) or "无" for j in mk]
         g["delta"]=[states[j][2] for j in mk]
         g["post"]=np.round(conf,3)
+        # 观测的混合 CN 超出状态空间上限 -> 不能给克隆 CN，标为不可判
+        over=(cbar>CMAX+0.5)
+        g["cbar_over_cmax"]=over.astype(int)
+        for k in range(K):
+            g.loc[over,f"C{k+1}"]=np.nan
+        g.loc[over,"post"]=np.nan
+        g.loc[over,"carried_by"]="超出CN范围"
+        g.loc[over,"delta"]=np.nan
         out.append(g)
         summ.append(dict(sample=s,K=K,tree=tstr,
                          w="/".join(f"{x:.2f}" for x in w),
@@ -167,9 +175,12 @@ def main():
             for i in range(len(d2)):
                 row=dict(sample=s,gene=d2.gene.values[i],clone=k+1,
                          w=round(float(w[k]),2))
-                for c in range(CMAX+1): row[f"P_CN{c}"]=round(float(P[i,c]),3)
-                row["mean_CN"]=round(float(mean[i]),2)
-                row["entropy"]=round(float(ent[i]),3)
+                over = cbar[i] > CMAX+0.5
+                for c in range(CMAX+1):
+                    row[f"P_CN{c}"]= (np.nan if over else round(float(P[i,c]),3))
+                row["mean_CN"]= (np.nan if over else round(float(mean[i]),2))
+                row["entropy"]= (np.nan if over else round(float(ent[i]),3))
+                row["over_CN_range"]= int(over)
                 probs.append(row)
             if k==K-1:
                 # 所有克隆同时为 CN=0 的联合概率（直接从状态后验算）

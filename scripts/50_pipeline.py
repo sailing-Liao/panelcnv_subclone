@@ -25,22 +25,24 @@ import numpy as np, pandas as pd
 
 PY = sys.executable
 STEPS = [
-    ("29_build_r_matrix.py", "data/panel27/r_matrix_fixed.tsv"),
-    ("27_rho_from_baf.py",   "data/panel27/rho_from_loh_baf.csv"),
-    ("28_baf_per_event.py",  "data/panel27/baf_per_event.csv"),
-    ("17_subclone_ccf.py",   "data/panel27/subclone_ccf.csv"),
-    ("18_baf_states.py",     "data/panel27/baf_states.csv"),
-    ("69_combined_prior.py", "data/prior/combined_prior.csv"),
-    ("84_joint_tree_fast.py", "data/panel27/joint_tree.csv"),
-    ("45_tree_k.py",         "data/panel27/tree_k.csv"),
-    ("46_gene_hmm_tree.py",  "data/panel27/gene_cn_tree.csv"),
+    ("29_build_r_matrix.py",  ["data/panel27/r_matrix_fixed.tsv"]),
+    ("27_rho_from_baf.py",    ["data/panel27/rho_from_loh_baf.csv"]),
+    ("28_baf_per_event.py",   ["data/panel27/baf_per_event.csv"]),
+    ("17_subclone_ccf.py",    ["data/panel27/subclone_ccf.csv"]),
+    ("18_baf_states.py",      ["data/panel27/baf_states.csv"]),
+    ("69_combined_prior.py",  ["data/prior/combined_prior.csv"]),
+    ("85_joint_v2.py",        ["data/panel27/joint_v2.csv"]),
+    ("45_tree_k.py",          ["data/panel27/tree_k.csv"]),
+    ("46_gene_hmm_tree.py",   ["data/panel27/gene_cn_tree.csv",
+                               "data/panel27/gene_cn_prob.csv",        # 两个输出都要有
+                               "data/panel27/gene_cn_tree_summary.csv"]),
 ]
 OUT = "data/panel27/final_report.csv"
 
 def run_steps(force=False):
-    for script, sentinel in STEPS:
-        if not force and os.path.exists(sentinel):
-            print(f"  [skip] {script}  ({sentinel} 已存在)")
+    for script, outputs in STEPS:
+        if not force and all(os.path.exists(o) for o in outputs):
+            print(f"  [skip] {script}  ({len(outputs)} 个输出齐全)")
             continue
         t0 = time.time()
         print(f"  [run ] {script} ...", flush=True)
@@ -53,7 +55,7 @@ def run_steps(force=False):
 
 def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
-    ck  = pd.read_csv("data/panel27/joint_tree.csv").set_index("sample")
+    ck  = pd.read_csv("data/panel27/joint_v2.csv").set_index("sample")
     gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
     cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
@@ -67,7 +69,15 @@ def build_report():
         if d21 < -10: return 1
         if d32 > 10:  return 3
         return 2
-    kchoice = {s: pickK(r) for s, r in ck.iterrows()}
+    def k_evidence(r):
+        """K 的证据等级：strong = K=2 明显优于 K=1 且 K=3 不明显更好"""
+        d21 = float(r.test_K2 - r.test_K1)
+        d32 = float(r.test_K3 - r.test_K2)
+        if d21 > 10 and abs(d32) < 10: return "strong"
+        if d32 > 10 or d21 < -10:      return "strong"
+        return "weak"
+    kchoice   = {s: pickK(r)      for s, r in ck.iterrows()}
+    kevidence = {s: k_evidence(r) for s, r in ck.iterrows()}
 
     rows = []
     for s in sorted(rho.index):
@@ -76,7 +86,11 @@ def build_report():
         if not np.isfinite(rec["rho"]):
             rec["status"] = "无纯度"
             rows.append(rec); continue
-        rec["K"] = kchoice.get(s, 1)
+        if s not in ck.index:
+            rec["status"] = "缺拟合结果"
+            rows.append(rec); continue
+        rec["K"] = kchoice[s]
+        rec["K_evidence"] = kevidence[s]
         if s in ck.index:
             r=ck.loc[s]
             rec["tree"]=str(r[f"tree_K{rec['K']}"])
@@ -106,8 +120,8 @@ def main():
     run_steps(force)
     print("\n=== 汇总")
     T = build_report()
-    cols = [c for c in ["sample","status","rho","K","normal_pct","clone1_pct","clone2_pct",
-                        "clone3_pct","tree","w","gene_post_median","snr_min"] if c in T]
+    cols = [c for c in ["sample","status","rho","K","K_evidence","normal_pct","clone1_pct",
+                        "clone2_pct","clone3_pct","tree","w","gene_post_median","snr_min"] if c in T]
     print(T[cols].to_string(index=False))
     print(f"\n完成 {int((T.status=='完成').sum())}/{len(T)}；写出 {OUT}")
 

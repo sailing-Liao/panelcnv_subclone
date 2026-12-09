@@ -26,9 +26,9 @@
 | 能力 | 状态 | 关键数字 |
 |---|---|---|
 | **纯度 ρ** | ✅ | BAF-LOH 独立估计，**26/27 例**；与 FACETS r=0.765 |
-| **每样本克隆数 K** | ✅ | **25 例 K=2 / 1 例 K=3**；按绝对距离修正相关后 n_eff≈84（docs/42）|
+| **每样本克隆数 K** | ✅ | **26 例全部 K=2**（K=3 留出证据 0/26 强，中位仅 +0.5）；见 docs/53 |
 | **系统树** | ✅ | 当前 K=2，全部 `(c1,c2)` |
-| **树的方向** | ✅ | 先验 vs 全基因组 **16/16 一致** |
+| **等位特异性** | ✅ | BAF 逐位点混合（未定相 SNP 各 50/50），SNP 比例与深度联合似然 |
 | **各克隆比例 $w$** | ⚠️ | 有，但是拟合参数，不是细胞比例 |
 | **逐基因逐克隆 P(CN)** | ✅ | 完整后验分布（`gene_cn_prob.csv`）|
 | **P(CN) 的可信度** | ⚠️ | $w\ge0.35$：最大概率 0.96；$w<0.20$：只有 0.53 |
@@ -55,10 +55,9 @@ data/panel27/subclone_ccf.csv          每样本 × 每事件
         │  18_baf_states.py
         ▼
 data/panel27/baf_states.csv            等位状态
-        │  42_k_sweep.py                  ← K=1..4 连续块扫描
-        │  43_tree_subsets.py             ← 子集和 → 树
-        │  44_tree_constrained.py         ← 树约束基因分配 + 全长验证朝向
-        │  45_tree_k.py                   ← **clade 约束下选 K（核心）**
+        │  69_combined_prior.py           ← 文献 + scDNA 合并先验
+        │  85_joint_v2.py                 ← **联合模型（深度+BAF）+ 双向留出选 K（核心）**
+        │  45_tree_k.py                   ← 子集和建树（备选结构）
         │  46_gene_hmm_tree.py            ← **逐基因逐克隆 P(CN)**
         ▼  50_pipeline.py
 data/panel27/final_report.csv          ★ 最终报告
@@ -76,9 +75,9 @@ data/panel27/final_report.csv          ★ 最终报告
 | `28_baf_per_event.py` | 每事件 BAF |
 | `17_subclone_ccf.py` | 事件偏差 |
 | `18_baf_states.py` | 等位状态 |
-| `42_k_sweep.py` | K 扫描（连续块） |
-| `43_tree_subsets.py` | 子集和 → 树 |
-| `44_tree_constrained.py` | 树约束 + 全长验证树朝向 |
+| `42_k_sweep.py` | （历史）K 扫描 |
+| `43_tree_subsets.py` | （历史）子集和 → 树 |
+| `44_tree_constrained.py` | （历史）树约束 + 全长验证朝向，已不在主线 |
 | **`45_tree_k.py`** | **clade 约束下选 K（支持 2/3/4）** |
 | **`46_gene_hmm_tree.py`** | **逐基因逐克隆 P(CN)** |
 | **`50_pipeline.py`** | **一条命令跑完全部** |

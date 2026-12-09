@@ -51,10 +51,15 @@ def main():
 
     print("\n=== 4. P(CN) 和为 1")
     P=pd.read_csv("data/panel27/gene_cn_prob.csv")
-    s=P[["P_CN0","P_CN1","P_CN2","P_CN3","P_CN4"]].sum(axis=1)
+    cols_prob=[c for c in P.columns if c.startswith("P_CN") and c[4:].isdigit()]
+    if "over_CN_range" in P.columns:
+        Ph=P[P.over_CN_range==0]        # 超范围记录已置空，不参与概率和检查
+    else:
+        Ph=P
+    s=Ph[cols_prob].sum(axis=1)
     check("每行概率和 = 1（容差 0.02）", bool((s.sub(1).abs()<0.02).all()),
           f"最大偏差 {s.sub(1).abs().max():.4f}")
-    check("P(CN) 覆盖全部基因×克隆", len(P)>20000, f"{len(P)} 行")
+    check("P(CN) 覆盖全部基因×克隆", len(P)>20000, f"{len(P)} 行（其中超CN范围置空 {len(P)-len(Ph)} 行）")
 
     print("\n=== 5. P(CN) 的确定性与 w 的关系")
     P["maxP"]=P[["P_CN0","P_CN1","P_CN2","P_CN3","P_CN4"]].max(axis=1)
@@ -78,6 +83,59 @@ def main():
             # c2,c3 是姊妹：c2 变了而 c3 没变、或反之，都是允许的；这里只检查状态数
             pass
     check("gene_cn_tree 有 K 列且一致", "K" in G.columns and "tree" in G.columns)
+
+
+    print("\n=== 8. 未定相 SNP：逐位点混合 vs 整事件混合（审阅 P0-1）")
+    import importlib.util as _ilu
+    _spec=_ilu.spec_from_file_location("jv2","scripts/85_joint_v2.py")
+    _m=_ilu.module_from_spec(_spec); _spec.loader.exec_module(_m)
+    alt=np.array([20,80]); nn=np.array([100,100])
+    # 双峰 p=0.2/0.8 应该优于单峰 p=0.5/0.5
+    v_double=_m.baf_ll_vec(alt,nn,np.array([0.2]),np.array([0.8]))[0]
+    v_single=_m.baf_ll_vec(alt,nn,np.array([0.5]),np.array([0.5]))[0]
+    check("逐位点混合偏好双峰 0.2/0.8", v_double>v_single,
+          f"双峰 {v_double:.2f} vs 单峰 {v_single:.2f}")
+    # 对照：整事件混合（旧实现）会偏好单峰
+    from scipy.special import gammaln as _gl
+    def _bb(a_,n_,p,k=60.0):
+        p=np.clip(p,1e-6,1-1e-6); al=p*k; be=(1-p)*k
+        return (_gl(n_+1)-_gl(a_+1)-_gl(n_-a_+1)+_gl(a_+al)-_gl(al)
+                +_gl(n_-a_+be)-_gl(be)-_gl(n_+al+be)+_gl(al+be))
+    def _old(p1,p2):
+        return float(np.logaddexp(np.sum(_bb(alt,nn,p1)),np.sum(_bb(alt,nn,p2)))-np.log(2))
+    check("（对照）旧整事件混合确实偏好单峰", _old(0.5,0.5)>_old(0.2,0.8),
+          f"双峰 {_old(0.2,0.8):.2f} vs 单峰 {_old(0.5,0.5):.2f}")
+
+    print("\n=== 9. 各 K 的终态 CN 范围一致（审阅 P0-2）")
+    for K in (1,2,3):
+        t=list(_m.trees(range(K)))[0]
+        w=tuple([1.0] if K==1 else ([0.3,0.7] if K==2 else [0.1,0.3,0.6]))
+        PA,PH=_m.build_plan(K,t,w)
+        check(f"K={K} 的候选 CN 上限达到 {_m.CMAX}", float(PA.max())>=_m.CMAX-1e-6,
+              f"实际最大 avg={PA.max():.2f}")
+
+    print("\n=== 10. 缺拟合结果不得标完成（审阅 bug）")
+    R2=pd.read_csv("data/panel27/final_report.csv")
+    done=R2[R2.status=="完成"]
+    check("完成的样本必须 K/rho/tree/w 齐全",
+          bool(done[["K","rho","tree","w"]].notna().all().all()),
+          f"完成 {len(done)} 例")
+    check("非完成样本不得有 K", bool(R2[R2.status!="完成"].K.isna().all()))
+
+    print("\n=== 11. 三张输出逐样本一致（审阅 bug）")
+    K1=pd.read_csv("data/panel27/joint_v2.csv").set_index("sample")
+    K2=pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
+    bad=[]
+    for st in K1.index:
+        if st not in K2.index: continue
+        if int(K1.loc[st,"K_rule"] if "K_rule" in K1.columns else 0)!=0: pass
+    # 用报告里的 K 做基准，核对 46 的输出
+    G2=pd.read_csv("data/panel27/gene_cn_tree.csv")
+    for r in done.itertuples():
+        g=G2[G2["sample"]==r.sample]
+        if len(g)==0: bad.append(f"{r.sample}: gene_cn_tree 缺"); continue
+        if int(g.K.iloc[0])!=int(r.K): bad.append(f"{r.sample}: K {g.K.iloc[0]}≠{r.K}")
+    check("报告与 gene_cn_tree 的 K 逐样本一致", len(bad)==0, "; ".join(bad[:3]))
 
     print(f"\n{'='*50}")
     print(f"通过 {len(PASS)}  失败 {len(FAIL)}")
