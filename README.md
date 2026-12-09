@@ -183,3 +183,25 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 | "$w$ 是细胞比例" | 同上 |
 | "某基因在某克隆里一定是 CN=x" | 只有 $w>0.35$ 时最大概率才 >0.95 |
 | "K=3 比 K=2 生物学上更对" | 只能说"三成分模型拟合显著更好" |
+
+---
+
+## 附：哪些数据没入库
+
+为控制仓库体积，以下**原始数据**未纳入 git（`.gitignore` 已排除）：
+
+| 数据 | 体积 | 说明 |
+|---|---|---|
+| `GC_scDNA_matrix.zip` | 111 MB | Stanford 胃癌 scDNA，6 样本 × 154,423 bin |
+| `data/scdna_gc/extract/` | 11 GB | 上面这个 zip 解压后的 CNV 矩阵 |
+| `GC_scRNA_filtered.zip` | 89 MB | 8 样本 × 33,538 基因（10X filtered）|
+| `data/scrna_gc/GC_scRNA_filtered/` | 83 MB | 上面这个 zip 解压后的矩阵 |
+| `data/scdna/copykit_BL1/cells_f32.bin` | 34 MB | 旧的 copykit 基准数据 |
+
+**所有从这些数据派生出来的结果都已入库**（均 <3 MB）：
+
+- `data/scdna_gc/*_clone_gene_cn.csv`（克隆 × 520 基因的 CN）
+- `data/scdna_gc/validation.csv`（伪 bulk 验证）
+- `data/baf_panelcnv/`（panelcnv 的 ρ 与逐基因 LOH）
+
+**需要复现时**：把两个 zip 放回仓库根目录，`scripts/60_scdna_to_panel.py` 会自动解压并使用。
