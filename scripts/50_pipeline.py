@@ -31,7 +31,7 @@ STEPS = [
     ("17_subclone_ccf.py",   "data/panel27/subclone_ccf.csv"),
     ("18_baf_states.py",     "data/panel27/baf_states.csv"),
     ("69_combined_prior.py", "data/prior/combined_prior.csv"),
-    ("72_K_within_event.py", "data/panel27/K_within_event.csv"),
+    ("84_joint_tree_fast.py", "data/panel27/joint_tree.csv"),
     ("45_tree_k.py",         "data/panel27/tree_k.csv"),
     ("46_gene_hmm_tree.py",  "data/panel27/gene_cn_tree.csv"),
 ]
@@ -53,12 +53,21 @@ def run_steps(force=False):
 
 def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
-    ck  = pd.read_csv("data/panel27/K_within_event.csv").set_index("sample")
+    ck  = pd.read_csv("data/panel27/joint_tree.csv").set_index("sample")
     gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
     cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
 
-    kchoice = {s: int(r.K_bic) for s, r in ck.iterrows()}
+    # 用「证据强度」决定 K，而不是简单取最大（否则 d32=0.5 也会选 K=3）
+    #   d21 = test_K2 - test_K1 ; d32 = test_K3 - test_K2
+    #   规则: d21 < -10 -> K=1 ; d32 > 10 -> K=3 ; 否则 K=2
+    def pickK(r):
+        d21 = float(r.test_K2 - r.test_K1)
+        d32 = float(r.test_K3 - r.test_K2)
+        if d21 < -10: return 1
+        if d32 > 10:  return 3
+        return 2
+    kchoice = {s: pickK(r) for s, r in ck.iterrows()}
 
     rows = []
     for s in sorted(rho.index):
@@ -73,7 +82,11 @@ def build_report():
             rec["tree"]=str(r[f"tree_K{rec['K']}"])
             rec["w"]=str(r[f"w_K{rec['K']}"])
             rec["n_events"]=int(r.n_events)
-            rec["neff_total"]=float(r.neff_total)
+        # 三组分百分比（正常 / 各克隆，占全样本）
+        wlist=[float(x) for x in str(rec.get("w","1.0")).split("/")]
+        rec["normal_pct"]=round(100*(1-rec["rho"]),1)
+        for k,wv in enumerate(wlist):
+            rec[f"clone{k+1}_pct"]=round(100*rec["rho"]*wv,1)
         if s in gs.index:
             g=gs.loc[s]
             rec["gene_post_median"]=float(g.mean_post)

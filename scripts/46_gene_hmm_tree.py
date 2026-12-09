@@ -12,7 +12,7 @@ import itertools
 import numpy as np, pandas as pd
 
 RMAT="data/panel27/r_matrix_fixed.tsv"; RHO="data/panel27/rho_from_loh_baf.csv"
-TK="data/panel27/K_within_event.csv"
+TK="data/panel27/joint_tree.csv"
 OUT_G="data/panel27/gene_cn_tree.csv"; OUT_S="data/panel27/gene_cn_tree_summary.csv"
 OUT_P="data/panel27/gene_cn_prob.csv"
 CMAX=4; L=100e6; SIG_FLOOR=0.08; P_FLOOR=0.03; MINCNT=2000
@@ -64,7 +64,7 @@ def main():
         cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
         pick=cand.iloc[0]
-        K=int(pick.K_bic); tstr=str(getattr(pick,f"tree_K{K}"))
+        K=int(pick.K_test); tstr=str(getattr(pick,f"tree_K{K}"))
         w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d=d.sort_values(["chrnum","start"]).reset_index(drop=True)
@@ -121,7 +121,7 @@ def main():
         cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
         pick=cand.iloc[0]
-        K=int(pick.K_bic); tstr=str(getattr(pick,f"tree_K{K}"))
+        K=int(pick.K_test); tstr=str(getattr(pick,f"tree_K{K}"))
         w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d2=d.sort_values(["chrnum","start"]).reset_index(drop=True)

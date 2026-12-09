@@ -38,7 +38,7 @@ def main():
 
     print("\n=== 3. K 与树")
     done=R[R.status=="完成"]
-    check("K 只有 2 或 3", set(done.K.astype(int))<= {2,3}, str(sorted(set(done.K.astype(int)))))
+    check("K 在 1-3 之间", set(done.K.astype(int))<= {1,2,3}, str(sorted(set(done.K.astype(int)))))
     print("      K 分布:", done.K.astype(int).value_counts().to_dict())
     trees=done.tree.dropna()
     check("树拓扑合法（括号平衡）", all(t.count("(")==t.count(")") for t in trees))
