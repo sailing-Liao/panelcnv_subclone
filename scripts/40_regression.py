@@ -50,7 +50,7 @@ def main():
     check("w 的分量数 = K", ok)
 
     print("\n=== 4. P(CN) 和为 1")
-    P=pd.read_csv("data/panel27/gene_cn_prob.csv")
+    P=pd.read_csv("data/panel27/gene_cn_prob_v4.csv")
     cols_prob=[c for c in P.columns if c.startswith("P_CN") and c[4:].isdigit()]
     if "over_CN_range" in P.columns:
         Ph=P[P.over_CN_range==0]        # 超范围记录已置空，不参与概率和检查
@@ -75,14 +75,6 @@ def main():
         check(f"{s} MTAP 至少一个克隆 P(CN0)>0.5", bool(np.max(p0)>0.5),
               "各克隆 " + "/".join(f"{v:.3f}" for v in p0))
 
-    print("\n=== 7. 树约束（K=3 时不应出现被禁止的 clade）")
-    G=pd.read_csv("data/panel27/gene_cn_tree.csv")
-    bad=0
-    for r in G.itertuples():
-        if r.tree=="(c1,(c2,c3))":
-            # c2,c3 是姊妹：c2 变了而 c3 没变、或反之，都是允许的；这里只检查状态数
-            pass
-    check("gene_cn_tree 有 K 列且一致", "K" in G.columns and "tree" in G.columns)
 
 
     print("\n=== 8. 未定相 SNP：逐位点混合 vs 整事件混合（审阅 P0-1）")

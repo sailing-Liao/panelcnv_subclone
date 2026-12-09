@@ -21,6 +21,8 @@ from scipy.special import gammaln
 CP="data/prior/combined_prior.csv"; RMAT="data/panel27/r_matrix_fixed.tsv"
 RHO="data/panel27/rho_from_loh_baf.csv"; BAF="data/external/baf_sites_27.tsv"
 OUT="data/panel27/joint_v2.csv"
+import os
+RHO_SCALE=float(os.environ.get("RHO_SCALE","1.0"))
 SIG_FLOOR=0.08; MINCNT=2000; KMAX=3; KAPPA=60.0
 WSTEP=0.10; WMIN=0.10; CMAX=8; NREPEAT=2; SEED=0
 
@@ -122,6 +124,7 @@ def main():
     for s,d in R.groupby("sample"):
         Rp=rho.get(s,np.nan)
         if not np.isfinite(Rp): continue
+        Rp=float(np.clip(Rp*RHO_SCALE,0.05,0.95))
         dev=d.r.values-np.median(d.r.values); cbar=2.0+(2**dev-1)*2.0/Rp
         poisson=np.sqrt(1/np.maximum(d.count_T.values,1)+1/np.maximum(d.count_N.values,1))/np.log(2)
         sig=np.sqrt(SIG_FLOOR**2+poisson**2)*2*np.log(2)/Rp
@@ -180,7 +183,13 @@ def main():
         rows.append(rec)
         kt=max([K for K in acc],key=lambda k:np.mean(acc[k])) if acc else 0
         print(f"  {s}  test K={kt}",flush=True)
-    T=pd.DataFrame(rows); T.to_csv(OUT,index=False)
-    print(f"\n写出 {OUT}")
+    T=pd.DataFrame(rows)
+    if RHO_SCALE!=1.0:
+        fn=OUT.replace(".csv",f"_rho{RHO_SCALE}.csv")
+        T.to_csv(fn,index=False)
+        print(f"\n写出 {fn}（rho 缩放 {RHO_SCALE}）")
+    else:
+        T.to_csv(OUT,index=False)
+        print(f"\n写出 {OUT}")
 
 if __name__=="__main__": main()

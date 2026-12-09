@@ -33,9 +33,9 @@ STEPS = [
     ("69_combined_prior.py",  ["data/prior/combined_prior.csv"]),
     ("85_joint_v2.py",        ["data/panel27/joint_v2.csv"]),
     ("45_tree_k.py",          ["data/panel27/tree_k.csv"]),
-    ("46_gene_hmm_tree.py",   ["data/panel27/gene_cn_tree.csv",
-                               "data/panel27/gene_cn_prob.csv",        # 两个输出都要有
-                               "data/panel27/gene_cn_tree_summary.csv"]),
+    ("86_gene_hmm_v4.py",     ["data/panel27/gene_cn_prob_v4.csv",
+                               "data/panel27/gene_cn_v4.csv",
+                               "data/panel27/gene_hmm_v4_summary.csv"]),
 ]
 OUT = "data/panel27/final_report.csv"
 
@@ -56,7 +56,7 @@ def run_steps(force=False):
 def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
     ck  = pd.read_csv("data/panel27/joint_v2.csv").set_index("sample")
-    gs  = pd.read_csv("data/panel27/gene_cn_tree_summary.csv").set_index("sample")
+    gs  = pd.read_csv("data/panel27/gene_hmm_v4_summary.csv").set_index("sample")
     cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
 
