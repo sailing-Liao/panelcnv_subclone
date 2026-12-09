@@ -3,7 +3,14 @@ __pycache__/
 .ipynb_checkpoints/
 .DS_Store
 
-# 大文件：解压出来的 scDNA CNV 矩阵（每个 1.9-2.9 GB，可由 zip 还原）
-data/scdna_gc/extract/
-# 原始压缩包本身也不入库
+# ===== 大体积原始数据（不入库，可由外部获取）=====
+# scDNA: 111 MB 压缩包 / 11 GB 解压（154,423 bin × cells 的 CNV 矩阵）
 GC_scDNA_matrix.zip
+data/scdna_gc/extract/
+
+# scRNA: 89 MB 压缩包 / 解压后约 83 MB（8 样本 × 33,538 基因稀疏矩阵）
+GC_scRNA_filtered.zip
+data/scrna_gc/GC_scRNA_filtered/
+
+# 旧的 scDNA copykit 数据（34 MB 二进制）
+data/scdna/copykit_BL1/cells_f32.bin
