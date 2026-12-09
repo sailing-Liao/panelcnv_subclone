@@ -72,23 +72,28 @@ def build_plan(K,tree,w):
     """枚举可达 (avg, H1)，终态 CN 限制在 [0,CMAX]（所有 K 一致）"""
     nodes,paths=node_paths(tree); nn=len(nodes)
     dlo, dhi = -2, CMAX-2          # 每个节点的 delta 范围；终态再检查 [0,CMAX]
-    pairs=set()
+    best={}                        # (avg,H1) -> 该拓扑上最少的非零 delta 数
     for dv in itertools.product(range(dlo,dhi+1),repeat=nn):
         C=[2+sum(dv[i] for i in paths[k]) for k in range(K)]
         if any(c<0 or c>CMAX for c in C): continue
         avg=round(sum(w[k]*C[k] for k in range(K)),4)
+        nch=sum(1 for x in dv if x!=0)
         hs={0.0}
         for k in range(K):
             contrib={round(w[k]*h,4) for h in range(0,C[k]+1)}
             hs={round(a+b,4) for a in hs for b in contrib}
-        for h in hs: pairs.add((avg,h))
-    P=sorted(pairs)
-    return np.array([p[0] for p in P]), np.array([p[1] for p in P])
+        for h in hs:
+            key=(avg,h)
+            if key not in best or nch<best[key]: best[key]=nch
+    P=sorted(best)
+    return (np.array([p[0] for p in P]), np.array([p[1] for p in P]),
+            np.array([best[p] for p in P]))
 
+LAM_TREE=float(os.environ.get("LAM_TREE","0.50"))
 LAM_FRAC=float(os.environ.get("LAM_FRAC","0.50"))   # 携带比例弱先验的权重（0=不用）
 SIG_FRAC=0.20                                        # scDNA frac 的不确定度（放宽）
 
-def score(ev,Rp,PA,PH):
+def score(ev,Rp,PA,PH,NCH=None):
     """给定 (avg,H1) 候选，返回每个事件的 train/test 似然"""
     D=2*(1-Rp)+Rp*PA
     p1=((1-Rp)+Rp*PH)/D; p2=((1-Rp)+Rp*(PA-PH))/D
@@ -103,6 +108,8 @@ def score(ev,Rp,PA,PH):
         av=PA[msk]; hh=PH[msk]
         llcn=-0.5*((e["cn"]-av)/e["sig"])**2-np.log(e["sig"])
         L=llcn+baf_ll_vec(e["a0"],e["n0"],p1[msk],p2[msk])
+        # 树简约先验：惩罚该候选在此拓扑上的改变次数
+        if NCH is not None: L=L-LAM_TREE*NCH[msk]
         # scDNA 携带比例弱先验：|avg-2| 应接近 frac*delta（delta 为整数）
         if e.get("frac") is not None and LAM_FRAC>0:
             d=PA[msk]-2.0
@@ -177,8 +184,8 @@ def main():
                                    a1=np.round(f1.tumor_baf.values*f1.depth.values).astype(int),
                                    n1=f1.depth.values.astype(int)))
                 best={}
-                for (K,nm,w),(PA,PH) in PLAN.items():
-                    tr,te=score(ev,Rp,PA,PH)
+                for (K,nm,w),(PA,PH,NC_) in PLAN.items():
+                    tr,te=score(ev,Rp,PA,PH,NC_)
                     if K not in best or tr>best[K][0]: best[K]=(tr,te,nm,w)
                 for K,val in best.items():
                     acc.setdefault(K,[]).append(val[1])
@@ -191,8 +198,8 @@ def main():
                              n0=sub.depth.values.astype(int),
                              a1=np.array([],int),n1=np.array([],int)))
         fullbest={}
-        for (K,nm,w),(PA,PH) in PLAN.items():
-            tr,_=score(full,Rp,PA,PH)
+        for (K,nm,w),(PA,PH,NC_) in PLAN.items():
+            tr,_=score(full,Rp,PA,PH,NC_)
             if K not in fullbest or tr>fullbest[K][0]: fullbest[K]=(tr,nm,w)
         rec=dict(sample=s,rho=round(Rp,3),n_events=len(evs))
         for K in acc:

@@ -36,7 +36,7 @@ CMAX_OUT=max(CMAX2,CMAX3)   # 输出列统一到这个宽度
 L_MB=100.0; P_FLOOR=0.03
 LAM_PRIOR=float(os.environ.get("LAM_PRIOR","1.0")) # 先验权重（高斯，约束平均 CN）
 SIG_PRIOR=0.6 # 先验在"平均 CN"上的不确定度
-LAM_PARS=float(os.environ.get("LAM_PARS","0.30"))  # 简约先验：惩罚 sum|C_k-2|，防止"两个克隆一个巨大一个为零"
+LAM_TREE=float(os.environ.get("LAM_TREE","0.60"))   # 树先验：惩罚「树上最少改变次数」，依赖拓扑
 
 def trees(l):
     l=tuple(l)
@@ -77,13 +77,18 @@ def baf_ll(alt,n,p1,p2):
     return float(np.sum(np.logaddexp(l1,l2)-np.log(2)))
 
 def build_states(tree,CMAX_):
+    """返回 (状态列表, 每个状态在【该拓扑】上最少需要几次非零 delta)
+    这个量依赖拓扑：同一组终态 CN，在不同拓扑下需要的改变次数不同。
+    """
     nodes,paths=node_paths(tree); nn=len(nodes); K=len(paths)
-    out=set()
+    best={}
     for dv in itertools.product(range(-2,CMAX_-2+1),repeat=nn):
         C=tuple(2+sum(dv[i] for i in paths[k]) for k in range(K))
         if any(c<0 or c>CMAX_ for c in C): continue
-        out.add(C)
-    return sorted(out)
+        nch=sum(1 for x in dv if x!=0)
+        if C not in best or nch<best[C]: best[C]=nch
+    st=sorted(best)
+    return st, np.array([best[c] for c in st])
 
 def main():
     P=pd.read_csv(CP)
@@ -118,7 +123,7 @@ def main():
         tree=parse_tree(str(row[f"tree_K{K}"]))
         w=np.array([float(x) for x in str(row[f"w_K{K}"]).split("/")])
         CMAX_ = CMAX2 if K<=2 else CMAX3
-        states=build_states(tree,CMAX_)
+        states,nchg=build_states(tree,CMAX_)
         S=len(states)
         Cmat=np.array(states)                        # (S,K)
         Cbar=Cmat@w                                  # (S,)
@@ -163,8 +168,8 @@ def main():
             # 先验 1：期望平均 CN 的高斯（事件基因用事件给的 mu，否则 2）
             mu=gmu.get(g,2.0)
             E[gi_i]-=0.5*LAM_PRIOR*((Cbar-mu)/SIG_PRIOR)**2
-            # 先验 2：简约——惩罚各克隆偏离 2 的总量
-            E[gi_i]-=LAM_PARS*np.abs(Cmat-2).sum(1)
+            # 先验 2：树简约——惩罚该终态在【这个拓扑】上最少需要的改变次数
+            E[gi_i]-=LAM_TREE*nchg
         # HMM 沿基因组顺序（用 order 重排）
         Eo=E[order]; go=genes[order]
         chr_o=d.chrnum.values[order]; pos_o=d.start.values[order]

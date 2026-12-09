@@ -100,7 +100,7 @@ def main():
     for K in (1,2,3):
         t=list(_m.trees(range(K)))[0]
         w=tuple([1.0] if K==1 else ([0.3,0.7] if K==2 else [0.1,0.3,0.6]))
-        PA,PH=_m.build_plan(K,t,w)
+        PA,PH,NC_=_m.build_plan(K,t,w)
         check(f"K={K} 的候选 CN 上限达到 {_m.CMAX}", float(PA.max())>=_m.CMAX-1e-6,
               f"实际最大 avg={PA.max():.2f}")
 
