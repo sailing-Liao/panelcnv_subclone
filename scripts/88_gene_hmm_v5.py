@@ -228,7 +228,11 @@ def main():
                      p2=round(float(pr[top[1]]),4),
                      **{f"top3_C{k+1}":states[top[2]][k] for k in range(K)},
                      p3=round(float(pr[top[2]]),4),
-                     rest_mass=round(float(1.0-pr[top[0]]-pr[top[1]]-pr[top[2]]),4))
+                     rest_mass=round(float(1.0-pr[top[0]]-pr[top[1]]-pr[top[2]]),4),
+                     # 与概率表一致的失配标记；p1 在此为【条件概率】，仅在有界状态空间内有效
+                     bound=("upper" if cbar[gi_i]>CMAX_+0.5 else ("lower" if cbar[gi_i]<-0.5 else "")),
+                     model_misfit=int(cbar[gi_i]>CMAX_+0.5 or cbar[gi_i]<-0.5),
+                     p1_conditional=int(cbar[gi_i]>CMAX_+0.5 or cbar[gi_i]<-0.5))
             state_rows.append(rec)
         summ.append(dict(sample=s,K=K,tree=str(row[f"tree_K{K}"]),
                          w="/".join(f"{x:.2f}" for x in w),

@@ -18,7 +18,7 @@ def run(Pmod, label):
     PLAN={}
     for K in range(1,m.KMAX+1):
         for t in m.trees(range(K)):
-            for w in m.comps(K): PLAN[(K,m.ts(t),w)]=m.build_plan(K,t,w)
+            for w in m.comps(K): PLAN[(K,m.ts(t),w)]=m.build_plan(K,t,w)[:2]
     out=[]
     for s,d in R.groupby("sample"):
         Rp=rho.get(s,np.nan)
