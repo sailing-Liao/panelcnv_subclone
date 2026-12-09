@@ -64,7 +64,10 @@ def main():
         cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
         pick=cand.iloc[0]
-        K=int(pick.K_test); tstr=str(getattr(pick,f"tree_K{K}"))
+        # 与 50_pipeline 同一个规则：用证据强度而不是直接取最大
+        d21=float(pick.test_K2-pick.test_K1); d32=float(pick.test_K3-pick.test_K2)
+        K = 1 if d21<-10 else (3 if d32>10 else 2)
+        tstr=str(getattr(pick,f"tree_K{K}"))
         w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d=d.sort_values(["chrnum","start"]).reset_index(drop=True)
@@ -121,7 +124,10 @@ def main():
         cand=TK_[TK_["sample"]==s]
         if not len(cand): continue
         pick=cand.iloc[0]
-        K=int(pick.K_test); tstr=str(getattr(pick,f"tree_K{K}"))
+        # 与 50_pipeline 同一个规则：用证据强度而不是直接取最大
+        d21=float(pick.test_K2-pick.test_K1); d32=float(pick.test_K3-pick.test_K2)
+        K = 1 if d21<-10 else (3 if d32>10 else 2)
+        tstr=str(getattr(pick,f"tree_K{K}"))
         w=np.array([float(x) for x in str(getattr(pick,f"w_K{K}")).split("/")])
         cl=parse_clades(tstr)
         d2=d.sort_values(["chrnum","start"]).reset_index(drop=True)

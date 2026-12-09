@@ -150,7 +150,7 @@ def main():
         rec["K_test"]=max([K for K in acc_test if acc_test[K]],
                           key=lambda k:np.mean(acc_test[k]))
         rows.append(rec)
-        print(f"  {s}  test->K{rec[chr(39)+chr(75)+chr(95)+chr(116)+chr(101)+chr(115)+chr(116)+chr(39)]}",flush=True)
+        kt=rec["K_test"]; print(f"  {s}  test->K{kt}",flush=True)
     T=pd.DataFrame(rows); T.to_csv(OUT,index=False)
     print(f"\n=== 留出集选 K（{NREPEAT} 次重复平均）: {T.K_test.value_counts().sort_index().to_dict()}")
     print(f"写出 {OUT}")
