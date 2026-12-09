@@ -57,6 +57,7 @@ def build_report():
     rho = pd.read_csv("data/panel27/rho_from_loh_baf.csv").set_index("sample")
     ck  = pd.read_csv("data/panel27/joint_v2.csv").set_index("sample")
     gs  = pd.read_csv("data/panel27/gene_hmm_v5_summary.csv").set_index("sample")
+    gprob = pd.read_csv("data/panel27/gene_cn_prob_v5.csv", usecols=["sample"])
     cp  = pd.read_csv("data/prior/combined_prior.csv")
     ev  = pd.read_csv("data/panel27/subclone_ccf.csv").drop_duplicates(["sample","event"])
 
@@ -101,6 +102,11 @@ def build_report():
         rec["normal_pct"]=round(100*(1-rec["rho"]),1)
         for k,wv in enumerate(wlist):
             rec[f"clone{k+1}_pct"]=round(100*rec["rho"]*wv,1)
+        # 完整性：该样本必须真的有基因级结果
+        has_gene = (gprob is not None) and (s in gprob["sample"].values)
+        if not has_gene:
+            rec["status"]="部分完成（缺基因级结果）"
+            rows.append(rec); continue
         if s in gs.index:
             g=gs.loc[s]
             rec["gene_post_median"]=float(g.mean_post)

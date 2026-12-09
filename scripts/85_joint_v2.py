@@ -149,7 +149,7 @@ def main():
             gs=[x for x in str(r.genes).split(";") if x in gd]
             if not gs: continue
             sub=bs[bs.evid==i]
-            if len(sub)==0: continue
+            # 没有 SNP 也保留：BAF 项为空，深度项照用
             idx=[gd[x] for x in gs]
             _et=str(r.etype); _dir=1 if _et in ("amp","gain") else (-1 if _et in ("del","loss") else 0)
             _fr=float(r.frac) if np.isfinite(r.frac) else None
@@ -161,9 +161,14 @@ def main():
         for rep in range(NREPEAT):
             for direction in (0,1):
                 ev=[]
+                if direction==0:
+                    # 只抽一次签，第二方向复用互补分折
+                    folds={}
+                    for e in evs:
+                        folds[e["i"]]=rng.integers(0,2,len(e["sub"]))
                 for e in evs:
                     sub=e["sub"].copy()
-                    sub["fold"]=rng.integers(0,2,len(sub))
+                    sub["fold"]=folds[e["i"]]
                     f0=sub[sub.fold==0]; f1=sub[sub.fold==1]
                     if direction==1: f0,f1=f1,f0
                     ev.append(dict(cn=e["cn"],sig=e["sig"],dir=e["dir"],frac=e["frac"],

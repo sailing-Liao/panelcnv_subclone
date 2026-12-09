@@ -97,8 +97,15 @@ def main():
     gdir={}; gev={}; gmu={}
     for r in P.itertuples():
         et=str(r.etype); d=1 if et in ("amp","gain") else (-1 if et in ("del","loss") else 0)
-        # 先验给该基因的期望平均 CN：有 scDNA cn 就用它（clade 的 CN），否则 2+d
-        mu = float(r.cn) if np.isfinite(r.cn) else (2.0+d)
+        # 先验给该基因的期望【混合】CN：
+        #   scDNA 的 cn 是【携带克隆】的 CN，要按携带比例换成混合 CN
+        #   混合 CN = 2 + frac*(cn-2)；无 frac 时用方向给一个小偏移
+        if np.isfinite(r.cn) and np.isfinite(r.frac):
+            mu = 2.0 + float(r.frac)*(float(r.cn)-2.0)
+        elif d!=0:
+            mu = 2.0 + d*0.30        # 只有方向时，只给很小的偏移
+        else:
+            mu = 2.0
         for g in str(r.genes).split(";"):
             if g and g not in gdir: gdir[g]=d; gev[g]=r.event_id; gmu[g]=mu
     prob_rows=[]; state_rows=[]; summ=[]
@@ -192,19 +199,31 @@ def main():
                 # 观测超出状态空间上限时，给出「如果这个克隆独自携带全部超额」的隐含 CN
                 excess=cbar[gi_i]-2.0
                 r_["cbar_excess"]=round(float(excess),2)
-                # 用最大权重克隆作为最可能的携带者，给隐含 CN
-                r_["implied_CN"]=round(float(2.0+excess/max(w.max(),1e-6)),2)
-                r_["beyond_cap"]=int(cbar[gi_i]>CMAX_+0.5)
+
+                # 边界诊断：观测落在状态空间之外
+                up=cbar[gi_i]>CMAX_+0.5; lo=cbar[gi_i]<-0.5
+                r_["bound"]=("upper" if up else ("lower" if lo else ""))
+                r_["beyond_cap"]=int(up)
+                r_["below_floor"]=int(lo)
+                r_["model_misfit"]=int(up or lo)
                 en=-(np.where(pcn>0,pcn*np.log(pcn+1e-300),0)).sum()
                 r_["entropy"]=round(float(en),3)
                 prob_rows.append(r_)
             # 候选状态 top3
             top=np.argsort(-pr)[:3]
+            excess=float(cbar[gi_i]-2.0)
             rec=dict(sample=s,gene=g,K=K,event_id=gev.get(g,"(先验未覆盖)"),
                      cbar=round(float(cbar[gi_i]),3),
-                     top1="".join(str(c) for c in states[top[0]]),p1=round(float(pr[top[0]]),4),
-                     top2="".join(str(c) for c in states[top[1]]),p2=round(float(pr[top[1]]),4),
-                     top3="".join(str(c) for c in states[top[2]]),p3=round(float(pr[top[2]]),4))
+                     # 隐含 CN 放在基因级：假设【权重最大的克隆】独自携带全部超额
+                     implied_CN=round(float(2.0+excess/max(w.max(),1e-6)),2) if excess>CMAX_-2 else round(float(cbar[gi_i]),2),
+                     implied_assume=f"w_max={w.max():.2f}",
+                     **{f"top1_C{k+1}":states[top[0]][k] for k in range(K)},
+                     p1=round(float(pr[top[0]]),4),
+                     **{f"top2_C{k+1}":states[top[1]][k] for k in range(K)},
+                     p2=round(float(pr[top[1]]),4),
+                     **{f"top3_C{k+1}":states[top[2]][k] for k in range(K)},
+                     p3=round(float(pr[top[2]]),4),
+                     rest_mass=round(float(1.0-pr[top[0]]-pr[top[1]]-pr[top[2]]),4))
             state_rows.append(rec)
         summ.append(dict(sample=s,K=K,tree=str(row[f"tree_K{K}"]),
                          w="/".join(f"{x:.2f}" for x in w),
@@ -213,7 +232,7 @@ def main():
                          pct_post80=round(float((post.max(1)>=0.8).mean()),3),
                          wmin=round(float(w.min()),3),
                          snr_min=round(float(w.min()/np.median(sig)),2),
-                         pct_unchanged=round(float(100*np.mean(Cmat[np.argmax(post,1)].max(1)==2)),1)))
+                         pct_unchanged=round(float(100*np.mean((Cmat[np.argmax(post,1)]==2).all(1))),1)))
         print(f"  {s} K={K} 基因 {n} 状态 {S} 后验中位 {np.median(post.max(1)):.3f}",flush=True)
     pd.DataFrame(prob_rows).to_csv(OUTP,index=False)
     pd.DataFrame(state_rows).to_csv(OUTS,index=False)

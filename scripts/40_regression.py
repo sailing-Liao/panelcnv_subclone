@@ -127,6 +127,40 @@ def main():
         if int(g.K.iloc[0])!=int(r.K): bad.append(f"{r.sample}: K {g.K.iloc[0]}≠{r.K}")
     check("报告与 gene_cn_tree 的 K 逐样本一致", len(bad)==0, "; ".join(bad[:3]))
 
+
+    print("\n=== 12. pct_unchanged 必须「所有克隆都=2」（审阅 P0-2）")
+    # 反例：(1,2) 不应算未改变
+    import numpy as _np
+    _C=_np.array([[2,2],[1,2],[0,2],[1,1],[3,2]])
+    _old=(_C.max(1)==2)              # 旧实现：错
+    _new=(_C==2).all(1)              # 新实现：对
+    check("(1,2) 不算未改变", not _new[1], f"旧判={_old[1]} 新判={_new[1]}")
+    check("(2,2) 才算未改变", bool(_new[0]), f"旧判={_old[0]} 新判={_new[0]}")
+    check("旧实现会把 (1,2) 误判为未改变", bool(_old[1]))
+    # 实际数据里至少有 (1,2) 这种状态
+    _st=pd.read_csv("data/panel27/gene_state_v5.csv")
+    if "top1_C1" in _st.columns and "top1_C2" in _st.columns:
+        _mis=_st[(_st.top1_C1!=2)&(_st.top1_C2==2)]
+        check("数据里存在 (非2, 2) 的候选（正是旧实现会误判的）", len(_mis)>0, f"{len(_mis)} 个基因")
+
+    print("\n=== 13. 候选格式不歧义（审阅 P1-2）")
+    cols_c=[c for c in _st.columns if c.startswith("top1_C")]
+    check("候选按克隆分列（不是拼接数字）", len(cols_c)>=2, str(cols_c))
+    check("候选概率 + rest_mass 合计≈1",
+          bool(((_st.p1+_st.p2+_st.p3+_st.rest_mass-1).abs()<0.01).all()))
+
+    print("\n=== 14. 完整性：完成的样本必须有全部基因×克隆（审阅 P1-2）")
+    bw=[]
+    for r in done.itertuples():
+        g=P[(P["sample"]==r.sample)]
+        if len(g)==0: bw.append(f"{r.sample}: 无基因记录"); continue
+        ng=g.gene.nunique()
+        per=g.groupby("gene").size()
+        if not (per==int(r.K)).all():
+            bw.append(f"{r.sample}: 每基因克隆数≠{int(r.K)}")
+    check("每个完成样本的基因×克隆数 = K", len(bw)==0, "; ".join(bw[:3]))
+    check("基因记录总数合理", len(P)>20000, f"{len(P)} 条")
+
     print(f"\n{'='*50}")
     print(f"通过 {len(PASS)}  失败 {len(FAIL)}")
     if FAIL: print("失败项:", FAIL); sys.exit(1)
