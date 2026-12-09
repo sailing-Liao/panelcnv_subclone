@@ -50,16 +50,14 @@ def main():
     check("w 的分量数 = K", ok)
 
     print("\n=== 4. P(CN) 和为 1")
-    P=pd.read_csv("data/panel27/gene_cn_prob_v4.csv")
+    P=pd.read_csv("data/panel27/gene_cn_prob_v5.csv")
     cols_prob=[c for c in P.columns if c.startswith("P_CN") and c[4:].isdigit()]
-    if "over_CN_range" in P.columns:
-        Ph=P[P.over_CN_range==0]        # 超范围记录已置空，不参与概率和检查
-    else:
-        Ph=P
+    Ph=P     # v5 不再置空：所有记录都给出完整 P(CN)
     s=Ph[cols_prob].sum(axis=1)
     check("每行概率和 = 1（容差 0.02）", bool((s.sub(1).abs()<0.02).all()),
           f"最大偏差 {s.sub(1).abs().max():.4f}")
-    check("P(CN) 覆盖全部基因×克隆", len(P)>20000, f"{len(P)} 行（其中超CN范围置空 {len(P)-len(Ph)} 行）")
+    check("P(CN) 覆盖全部基因×克隆", len(P)>20000, f"{len(P)} 行（全部都有 P(CN)，无置空）")
+    check("没有'不能判'式的空值", bool(P[[c for c in P.columns if c.startswith("P_CN") and c[4:].isdigit()]].notna().all().all()))
 
     print("\n=== 5. P(CN) 的确定性与 w 的关系")
     P["maxP"]=P[["P_CN0","P_CN1","P_CN2","P_CN3","P_CN4"]].max(axis=1)
@@ -122,7 +120,7 @@ def main():
         if st not in K2.index: continue
         if int(K1.loc[st,"K_rule"] if "K_rule" in K1.columns else 0)!=0: pass
     # 用报告里的 K 做基准，核对 46 的输出
-    G2=pd.read_csv("data/panel27/gene_cn_v4.csv")
+    G2=pd.read_csv("data/panel27/gene_state_v5.csv")
     for r in done.itertuples():
         g=G2[G2["sample"]==r.sample]
         if len(g)==0: bad.append(f"{r.sample}: gene_cn_tree 缺"); continue
