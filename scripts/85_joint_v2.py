@@ -85,6 +85,9 @@ def build_plan(K,tree,w):
     P=sorted(pairs)
     return np.array([p[0] for p in P]), np.array([p[1] for p in P])
 
+LAM_FRAC=float(os.environ.get("LAM_FRAC","0.50"))   # 携带比例弱先验的权重（0=不用）
+SIG_FRAC=0.20                                        # scDNA frac 的不确定度（放宽）
+
 def score(ev,Rp,PA,PH):
     """给定 (avg,H1) 候选，返回每个事件的 train/test 似然"""
     D=2*(1-Rp)+Rp*PA
@@ -93,9 +96,18 @@ def score(ev,Rp,PA,PH):
     for e in ev:
         msk=np.abs(PA-e["cn"])<4*e["sig"]+1.0
         if not msk.any(): msk=np.ones(len(PA),bool)
+        # 方向约束：gain 只允许 avg>=2，loss 只允许 avg<=2
+        if e.get("dir",0)==1:   msk &= (PA>=2-1e-9)
+        elif e.get("dir",0)==-1: msk &= (PA<=2+1e-9)
+        if not msk.any(): msk=np.ones(len(PA),bool)
         av=PA[msk]; hh=PH[msk]
         llcn=-0.5*((e["cn"]-av)/e["sig"])**2-np.log(e["sig"])
         L=llcn+baf_ll_vec(e["a0"],e["n0"],p1[msk],p2[msk])
+        # scDNA 携带比例弱先验：|avg-2| 应接近 frac*delta（delta 为整数）
+        if e.get("frac") is not None and LAM_FRAC>0:
+            d=PA[msk]-2.0
+            pen=np.min(np.stack([((d-e["frac"]*k)/SIG_FRAC)**2 for k in (-2,-1,1,2)],axis=0),axis=0)
+            L=L-0.5*LAM_FRAC*pen
         j=int(np.argmax(L)); tr+=L[j]
         te+=baf_ll_vec(e["a1"],e["n1"],p1[msk][[j]],p2[msk][[j]])[0]
     return tr,te
@@ -139,8 +151,10 @@ def main():
             sub=bs[bs.evid==i]
             if len(sub)==0: continue
             idx=[gd[x] for x in gs]
+            _et=str(r.etype); _dir=1 if _et in ("amp","gain") else (-1 if _et in ("del","loss") else 0)
+            _fr=float(r.frac) if np.isfinite(r.frac) else None
             evs.append(dict(i=i,cn=float(cbar[idx].mean()),sig=float(np.mean(sig[idx])),
-                            sub=sub))
+                            sub=sub,dir=_dir,frac=_fr,etype=_et))
         if len(evs)<5: continue
         acc={}
         # 双向留出 × 重复
@@ -152,7 +166,7 @@ def main():
                     sub["fold"]=rng.integers(0,2,len(sub))
                     f0=sub[sub.fold==0]; f1=sub[sub.fold==1]
                     if direction==1: f0,f1=f1,f0
-                    ev.append(dict(cn=e["cn"],sig=e["sig"],
+                    ev.append(dict(cn=e["cn"],sig=e["sig"],dir=e["dir"],frac=e["frac"],
                                    a0=np.round(f0.tumor_baf.values*f0.depth.values).astype(int),
                                    n0=f0.depth.values.astype(int),
                                    a1=np.round(f1.tumor_baf.values*f1.depth.values).astype(int),
@@ -167,7 +181,7 @@ def main():
         full=[]
         for e in evs:
             sub=e["sub"]
-            full.append(dict(cn=e["cn"],sig=e["sig"],
+            full.append(dict(cn=e["cn"],sig=e["sig"],dir=e["dir"],frac=e["frac"],
                              a0=np.round(sub.tumor_baf.values*sub.depth.values).astype(int),
                              n0=sub.depth.values.astype(int),
                              a1=np.array([],int),n1=np.array([],int)))

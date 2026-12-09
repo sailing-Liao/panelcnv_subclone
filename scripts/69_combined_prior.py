@@ -66,19 +66,31 @@ def main():
         fr=float(np.median(sg["fracs"]))
         # 找对应文献事件：区间重叠优先，其次基因重叠
         hit=None
+        # 1) 有坐标的文献事件：按区间重叠匹配
         for e in rows:
             if e["chr"]!=sg["chr"]: continue
-            if np.isfinite(e["start"]) and sg["start"]<=e["end"] and e["start"]<=sg["end"]: hit=e; break
+            if np.isfinite(e["start"]) and sg["start"]<=e["end"] and e["start"]<=sg["end"]:
+                hit=e; break
+        # 2) 否则只按【基因重叠 ≥50%】匹配（不能只看染色体，臂级事件会错配）
         if hit is None:
-            best=0
+            best=0.0; cand=None
             for e in rows:
                 if e["chr"]!=sg["chr"]: continue
-                ov=len(set(e["genes"])&set(sg["genes"]))
-                if ov>best: best=ov; hit=e
-            if best==0: hit=None
+                sa,sb=set(e["genes"]),set(sg["genes"])
+                if not sa or not sb: continue
+                frac=len(sa&sb)/min(len(sa),len(sb))
+                if frac>best: best=frac; cand=e
+            if best>=0.5: hit=cand
         if hit is not None:
-            hit["source"]="literature+scDNA"; hit["cn"]=sg["cn"]; hit["frac"]=round(fr,3)
-            annotated+=1
+            # 方向必须一致才标注（臂级事件与整条染色体的 scDNA 段无法区分 p/q，
+            # 若方向冲突说明匹配错了，保持文献原样）
+            lit_dir = {"amp":1,"gain":1,"del":-1,"loss":-1}.get(str(hit.get("etype","")),0)
+            sc_dir  = 1 if sg["cn"]>2 else (-1 if sg["cn"]<2 else 0)
+            if lit_dir!=0 and sc_dir!=0 and lit_dir!=sc_dir:
+                hit=None
+            else:
+                hit["source"]="literature+scDNA"; hit["cn"]=sg["cn"]; hit["frac"]=round(fr,3)
+                annotated+=1
         else:
             rows.append(dict(event_id=f"SC_{sg['chr']}_{int(sg['start']/1e6)}M",chr=sg["chr"],
                              start=sg["start"],end=sg["end"],source="scDNA",cn=sg["cn"],

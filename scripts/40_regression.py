@@ -122,7 +122,7 @@ def main():
         if st not in K2.index: continue
         if int(K1.loc[st,"K_rule"] if "K_rule" in K1.columns else 0)!=0: pass
     # 用报告里的 K 做基准，核对 46 的输出
-    G2=pd.read_csv("data/panel27/gene_cn_tree.csv")
+    G2=pd.read_csv("data/panel27/gene_cn_v4.csv")
     for r in done.itertuples():
         g=G2[G2["sample"]==r.sample]
         if len(g)==0: bad.append(f"{r.sample}: gene_cn_tree 缺"); continue
