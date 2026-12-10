@@ -102,15 +102,15 @@ def main():
     gdir={}; gev={}; gmu={}
     for r in P.itertuples():
         et=str(r.etype); d=1 if et in ("amp","gain") else (-1 if et in ("del","loss") else 0)
-        # 先验给该基因的期望【混合】CN：
-        #   scDNA 的 cn 是【携带克隆】的 CN，要按携带比例换成混合 CN
-        #   混合 CN = 2 + frac*(cn-2)；无 frac 时用方向给一个小偏移
+        # 先验分三种：
+        #   A. 有 scDNA 的 cn+frac -> 高斯，中心 = 混合 CN（携带克隆 CN 按比例换算）
+        #   B. 只有方向        -> 单边软约束（只要在正确的一侧就无惩罚），
+        #                         **不给中心**，避免"缺失事件却偏向 CN=1.7"这种错误
+        #   C. 先验未覆盖      -> 背景高斯，中心 2
         if np.isfinite(r.cn) and np.isfinite(r.frac):
             mu = 2.0 + float(r.frac)*(float(r.cn)-2.0)
-        elif d!=0:
-            mu = 2.0 + d*0.30        # 只有方向时，只给很小的偏移
         else:
-            mu = 2.0
+            mu = None
         for g in str(r.genes).split(";"):
             if g and g not in gdir: gdir[g]=d; gev[g]=r.event_id; gmu[g]=mu
     prob_rows=[]; state_rows=[]; summ=[]
@@ -165,9 +165,16 @@ def main():
                 Lb=np.zeros(len(pairs))
             for i in range(S):
                 E[gi_i,i]=llcn[i]+Lb[Hidx[i]].max()
-            # 先验 1：期望平均 CN 的高斯（事件基因用事件给的 mu，否则 2）
-            mu=gmu.get(g,2.0)
-            E[gi_i]-=0.5*LAM_PRIOR*((Cbar-mu)/SIG_PRIOR)**2
+            # 先验 1
+            mu=gmu.get(g,2.0); dd=gdir.get(g,0)
+            if mu is not None:
+                E[gi_i]-=0.5*LAM_PRIOR*((Cbar-mu)/SIG_PRIOR)**2          # A: 高斯
+            elif dd!=0:
+                wrong=np.clip(-(Cbar-2.0)*dd,0,None)                      # B: 单边软约束
+                E[gi_i]-=LAM_PRIOR*wrong**2
+            else:
+                E[gi_i]-=0.5*LAM_PRIOR*((Cbar-2.0)/SIG_PRIOR)**2          # C: 背景
+
             # 先验 2：树简约——惩罚该终态在【这个拓扑】上最少需要的改变次数
             E[gi_i]-=LAM_TREE*nchg
         # HMM 沿基因组顺序（用 order 重排）
