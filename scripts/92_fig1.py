@@ -14,7 +14,7 @@ _s=importlib.util.spec_from_file_location("j2","scripts/85_joint_v2.py")
 J=importlib.util.module_from_spec(_s); _s.loader.exec_module(J)
 
 SAMPLE="PT19"
-EVENTS=["ARM_17q","ARM_5q","ARM_4q","ARM_20q"]
+EVENTS=["ARM_17q","ARM_9p","ARM_4q","ARM_20q"]
 COL_OBS="#1f5fa8"; COL_MOD="#c0392b"; COL_REF="#8a8a8a"
 
 def main():
